@@ -1,32 +1,61 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:getx_todo_list/app/data/services/storage/services.dart';
-import 'package:getx_todo_list/app/modules/home/binding.dart';
-import 'package:getx_todo_list/app/modules/home/view.dart';
-import 'package:get_storage/get_storage.dart';
-import 'package:flutter_easyloading/flutter_easyloading.dart';
 
-void main()async{
-  await GetStorage.init();
+import 'app/controllers/profile_controller.dart';
+import 'app/controllers/task_controller.dart';
+import 'app/core/material.dart';
+import 'app/core/theme.dart';
+import 'app/data/reminders.dart';
+import 'app/data/storage.dart';
+import 'app/pages/shell.dart';
+import 'app/pages/welcome_page.dart';
+
+const appName = 'Pebbly';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks([
+      'Lexend',
+    ], await rootBundle.loadString('assets/fonts/OFL.txt'));
+  });
   await Get.putAsync(() => StorageService().init());
-
-  runApp(const MyApp());
+  await Get.putAsync(() => ReminderService().init());
+  Get.put(ProfileController());
+  Get.put(TaskController());
+  runApp(const PebblyApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
-
+class PebblyApp extends StatelessWidget {
+  const PebblyApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return GetMaterialApp(
-      title: 'Todo List using GetX',
-      debugShowCheckedModeBanner: false,
-      
-      home:  const HomePage(),
-      initialBinding: HomeBinding(),
-      builder: EasyLoading.init(),
-    );
+    final controller = Get.find<ProfileController>();
+    return Obx(() {
+      final profile = controller.value;
+      final accent = stoneColors[profile.stone];
+      return GetMaterialApp(
+        title: appName,
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(accent, Brightness.light),
+        darkTheme: buildTheme(accent, Brightness.dark),
+        themeMode: profile.themeMode,
+        defaultTransition: Transition.cupertino,
+        home: const _Home(),
+      );
+    });
   }
 }
 
+class _Home extends StatelessWidget {
+  const _Home();
+
+  @override
+  Widget build(BuildContext context) => Obx(
+    () => Get.find<ProfileController>().value.onboarded
+        ? const Shell()
+        : const WelcomePage(),
+  );
+}

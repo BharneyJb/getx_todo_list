@@ -1,0 +1,196 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:getx_todo_list/app/controllers/task_controller.dart';
+import 'package:getx_todo_list/app/core/dates.dart';
+import 'package:getx_todo_list/app/core/icons.dart';
+import 'package:getx_todo_list/app/core/material.dart';
+import 'package:getx_todo_list/app/data/storage.dart';
+import 'package:getx_todo_list/app/data/task.dart';
+import 'package:getx_todo_list/app/data/todo.dart';
+import 'package:getx_todo_list/app/widgets/stone_stack.dart';
+
+import 'support.dart';
+
+void main() {
+  late FakeStorage storage;
+  late FakeReminders reminders;
+  late TaskController tasks;
+
+  Task newTask([String title = 'Move house']) =>
+      tasks.addTask(title: title, icon: 1, color: 0xFFFF6B4A);
+
+  /// The task as it is now, rather than when it was created.
+  Task fresh(Task task) => tasks.taskById(task.id)!;
+
+  setUp(() {
+    storage = FakeStorage();
+    reminders = FakeReminders();
+    tasks = launch(storage, reminders: reminders);
+  });
+
+  tearDown(Get.reset);
+
+  group('saving', () {
+    test('every change survives a restart', () {
+      final task = newTask();
+      final todo = Todo.create('Book a van', due: testToday, remindAt: 600);
+      tasks.addTodo(task.id, todo);
+      tasks = launch(storage);
+      expect(tasks.tasks.single.title, 'Move house');
+      expect(tasks.tasks.single.todos, [todo]);
+
+      tasks.toggleTodo(task.id, todo);
+      tasks = launch(storage);
+      expect(tasks.tasks.single.todos.single.doneAt, testNow);
+      expect(tasks.streak, 1);
+    });
+
+    test('reads lists saved by the first version', () {
+      storage.values[tasksKey] = legacyTasks;
+      tasks = launch(storage);
+      expect(tasks.tasks.first.todos, isEmpty);
+      final films = tasks.tasks.last;
+      expect(films.todos.map((todo) => todo.done), [true, false]);
+      expect(iconFor(films.icon), Icons.movie_rounded);
+      expect(tasks.doneToday, isEmpty);
+
+      // Reopening one of those old todos must not break the counts.
+      tasks.toggleTodo(films.id, films.todos.first);
+      expect(tasks.totalDone, 0);
+    });
+
+    test('opens empty after the first version was never used', () {
+      storage.values[tasksKey] = <dynamic>[];
+      expect(launch(storage).tasks, isEmpty);
+    });
+  });
+
+  group('todos', () {
+    test('cannot be waiting twice on one task, but can be done again', () {
+      final task = newTask();
+      final todo = Todo.create('Pack a box');
+      expect(tasks.addTodo(task.id, todo), isTrue);
+      expect(tasks.addTodo(task.id, Todo.create('Pack a box')), isFalse);
+      tasks.toggleTodo(task.id, todo);
+      expect(tasks.addTodo(task.id, Todo.create('Pack a box')), isTrue);
+    });
+
+    test('can be edited and moved to another task', () {
+      final from = newTask(), to = newTask('Get fit');
+      final todo = Todo.create('Run');
+      tasks.addTodo(from.id, todo);
+      final edited = todo.edited(
+        title: 'Run 5k',
+        due: testToday,
+        remindAt: null,
+      );
+      expect(tasks.editTodo(to.id, edited), isTrue);
+      expect(fresh(from).todos, isEmpty);
+      expect(fresh(to).todos, [edited]);
+    });
+
+    test('come back in the same place after undoing a delete', () {
+      final task = newTask();
+      final todos = [for (final t in 'ABC'.split('')) Todo.create(t)];
+      for (final todo in todos) {
+        tasks.addTodo(task.id, todo);
+      }
+      final undo = tasks.deleteTodo(task.id, todos[1]);
+      expect(fresh(task).todos, [todos[0], todos[2]]);
+      undo();
+      expect(fresh(task).todos, todos);
+    });
+
+    test('are grouped by when they are due', () {
+      final task = newTask();
+      final due = {
+        'late': addDays(testToday, -2),
+        'now': testToday,
+        'later': addDays(testToday, 3),
+        'whenever': null,
+      };
+      due.forEach(
+        (title, day) => tasks.addTodo(task.id, Todo.create(title, due: day)),
+      );
+      String only(List<TodoItem> items) => items.single.todo.title;
+      expect(only(tasks.overdue), 'late');
+      expect(only(tasks.dueToday), 'now');
+      expect(only(tasks.upcoming), 'later');
+      expect(only(tasks.anytime), 'whenever');
+    });
+  });
+
+  test('a deleted task can be brought back with its todos', () {
+    final task = newTask();
+    newTask('Get fit');
+    tasks.addTodo(task.id, Todo.create('Book a van'));
+    final undo = tasks.deleteTask(task.id);
+    expect(tasks.tasks.single.title, 'Get fit');
+    undo();
+    expect(tasks.tasks.first.todos.single.title, 'Book a van');
+  });
+
+  test('reminders follow their todo', () {
+    final task = newTask();
+    final todo = Todo.create('Call Mum', due: testToday, remindAt: 18 * 60);
+    tasks.addTodo(task.id, todo);
+    expect(reminders.scheduled, {todo.id});
+
+    tasks.toggleTodo(task.id, todo);
+    expect(reminders.scheduled, isEmpty);
+    tasks.toggleTodo(task.id, fresh(task).todos.single);
+    expect(reminders.scheduled, {todo.id});
+
+    final undo = tasks.deleteTask(task.id);
+    expect(reminders.scheduled, isEmpty);
+    undo();
+    expect(reminders.scheduled, {todo.id});
+
+    tasks.eraseEverything();
+    expect(reminders.scheduled, isEmpty);
+  });
+
+  group('progress', () {
+    test('a streak survives until a whole day is missed', () {
+      storage.writeJson(activityKey, {'2026-12-21': 2, '2026-12-22': 1});
+      expect(launch(storage).streak, 2);
+      expect(launch(storage, now: DateTime(2026, 12, 24, 9)).streak, 0);
+    });
+
+    test('unticking takes back the credit, deleting does not', () {
+      final task = newTask();
+      final todo = Todo.create('Pack a box');
+      tasks.addTodo(task.id, todo);
+      tasks.toggleTodo(task.id, todo);
+      expect(tasks.doneOn(testToday), 1);
+      tasks.deleteTodo(task.id, fresh(task).todos.single);
+      expect(tasks.doneOn(testToday), 1);
+
+      final other = Todo.create('Pack another');
+      tasks.addTodo(task.id, other);
+      tasks.toggleTodo(task.id, other);
+      tasks.toggleTodo(task.id, fresh(task).todos.single);
+      expect(tasks.doneOn(testToday), 1);
+    });
+
+    test('a stack is only empty or full when the task is', () {
+      expect(StoneStack.filled(0, 20, 6), 0);
+      expect(StoneStack.filled(1, 20, 6), 1);
+      expect(StoneStack.filled(19, 20, 6), 5);
+      expect(StoneStack.filled(20, 20, 6), 6);
+      expect(StoneStack.filled(1, 1, 1), 1);
+      expect(StoneStack.filled(0, 0, 1), 0);
+    });
+  });
+
+  test('days are described the way people say them', () {
+    String describe(int days) =>
+        describeDay(addDays(testToday, days), testToday);
+    expect(describe(-1), 'Yesterday');
+    expect(describe(0), 'Today');
+    expect(describe(1), 'Tomorrow');
+    expect(describe(3), 'Saturday');
+    expect(describe(8), '31 Dec');
+    expect(describe(9), '1 Jan 2027');
+  });
+}

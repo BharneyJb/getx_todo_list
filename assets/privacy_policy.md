@@ -1,0 +1,25 @@
+# Privacy policy
+
+Last updated: 23 December 2026
+
+Pebbly does not collect, share or sell any personal data.
+
+## What the app stores
+
+Your name, tasks, todos, reminders, progress and preferences are saved on your phone. The app has no accounts, no ads and no analytics, and it does not send this information to the developer or anyone else.
+
+## Backups
+
+If backups are turned on in your phone's settings, Android may include the app's data in your own Google account backup. Google's privacy policy covers that copy.
+
+## Notifications
+
+If you set a reminder, the app asks to send you notifications. Reminders are scheduled on your phone. You can turn them off at any time in your phone's settings.
+
+## Deleting your data
+
+Choose "Erase everything" on the You screen, or uninstall the app. If you use Android backup, you can delete that copy in your Google account.
+
+## Changes and contact
+
+If this policy changes, the new version will appear here with a new date. For questions, use the contact address on the app's Google Play page.
