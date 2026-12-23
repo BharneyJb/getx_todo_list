@@ -7,10 +7,10 @@ import 'controller.dart';
 class HomeBinding implements Bindings {
   @override
   void dependencies() {
-    Get.lazyPut<HomeController>(() => HomeController(
-      taskRepository: TaskRepository(
-        taskProvider: TaskProvider(),
-      )
-    ));
+    Get.lazyPut<HomeController>(
+      () => HomeController(
+        taskRepository: TaskRepository(taskProvider: TaskProvider()),
+      ),
+    );
   }
 }

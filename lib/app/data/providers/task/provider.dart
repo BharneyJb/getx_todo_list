@@ -1,31 +1,17 @@
 import 'dart:convert';
 
 import 'package:get/get.dart';
-import 'package:getx_todo_list/app/core/utils/keys.dart';
-import 'package:getx_todo_list/app/data/services/storage/services.dart';
 
+import '../../../core/utils/keys.dart';
 import '../../services/storage/models/task.dart';
+import '../../services/storage/services.dart';
 
 class TaskProvider {
   final _storage = Get.find<StorageService>();
 
-  final tasks = [
-    {
-      'title': 'Work',
-      'color': '#ff123456',
-      'icon': 0xe123,
-    }
-  ];
-
   List<Task> readTasks() {
-    var tasks = <Task>[];
-    jsonDecode(
-      _storage.read(taskKey).toString()).forEach((e) =>
-      tasks.add(Task.fromJson((e))));
-      
-
-      return tasks;
-
+    final List<dynamic> saved = jsonDecode(_storage.read(taskKey).toString());
+    return [for (final task in saved) Task.fromJson(task)];
   }
 
   void writeTasks(List<Task> tasks) {

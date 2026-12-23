@@ -1,25 +1,21 @@
-import 'dart:math';
-
-import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:flutter/foundation.dart';
-import 'package:getx_todo_list/app/data/services/storage/repository.dart';
 
 import '../../data/services/storage/models/task.dart';
+import '../../data/services/storage/models/todo.dart';
+import '../../data/services/storage/repository.dart';
 
 class HomeController extends GetxController {
-  TaskRepository taskRepository;
+  final TaskRepository taskRepository;
   HomeController({required this.taskRepository});
 
-  final formKey = GlobalKey<FormState>();
-  final editCtrl = TextEditingController();
   final tabIndex = 0.obs;
-  final chipIndex = 0.obs;
-  final tasks = <Task>[].obs;
   final deleting = false.obs;
-  final task = Rx<Task?>(null);
-  final doingTodos = <dynamic>[].obs;
-  final doneTodos = <dynamic>[].obs;
+  final tasks = <Task>[].obs;
+
+  /// The list open on the detail page, with its todos split by status.
+  Task? _openTask;
+  final doingTodos = <Todo>[].obs;
+  final doneTodos = <Todo>[].obs;
 
   @override
   void onInit() {
@@ -28,152 +24,72 @@ class HomeController extends GetxController {
     ever(tasks, (_) => taskRepository.writeTasks(tasks));
   }
 
-  @override
-  void onClose() {
-    editCtrl.dispose();
-    super.onClose();
-  }
+  void changeTabIndex(int index) => tabIndex.value = index;
 
-  void changeTabIndex(int index) {
-    tabIndex.value = index;
-  }
+  void changeDeleting(bool value) => deleting.value = value;
 
-  void changeChipIndex(int value) {
-    chipIndex.value = value;
-  }
-
-  void changeDeleting(bool value) {
-    deleting.value = value;
-  }
-
-  void changeTask( Task? select){
-    task.value = select;
-  }
-
-  void changeTodos(List<dynamic> select) {
-    doingTodos.clear();
-    doneTodos.clear();
-    for (int i = 0; i < select.length; i++) {
-      var todo = select[i];
-      var status = todo['done'];
-      if (status == true) {
-        doneTodos.add(todo);
-      }else {
-        doingTodos.add(todo);
-      }
-    }
-  }
-
+  /// Returns false if the same list already exists.
   bool addTask(Task task) {
-    if (tasks.contains(task)) {
-      return false;
-    }
+    if (tasks.contains(task)) return false;
     tasks.add(task);
     return true;
   }
 
-  void deleteTask(Task task) {
-    tasks.remove(task);
-  }
+  void deleteTask(Task task) => tasks.remove(task);
 
-  updateTask(Task task, String title){
-    var todos = task.todos ?? [];
-    if (containTodo(todos, title)) {
-      return false;
-    }
-    var todo = {'title': title, 'done': false};
-    todos.add(todo);
-    var newTask = task.copyWith(todos: todos);
-    int oldIdx = tasks.indexOf(task);
-    tasks[oldIdx] = newTask;
-    tasks.refresh();
+  /// Adds a todo to [task] from outside its detail page. Returns false if the
+  /// list already has it.
+  bool addTodoTo(Task task, String title) {
+    final index = tasks.indexOf(task);
+    if (index == -1) return false;
+    final current = tasks[index];
+    if (current.hasTodo(title)) return false;
+    tasks[index] = current.copyWith(
+      todos: [
+        ...current.todos,
+        Todo(title: title),
+      ],
+    );
     return true;
   }
 
-  bool containTodo(List todos, String title) {
-    return todos.any((e) => e == title);
+  void openTask(Task task) {
+    _openTask = task;
+    doingTodos.assignAll(task.todos.where((todo) => !todo.done));
+    doneTodos.assignAll(task.todos.where((todo) => todo.done));
   }
 
- bool addTodo(String title) {
-   var  todo = {'title': title, 'done': false};
-   if (doingTodos.any((e) => mapEquals<String, dynamic>(todo, e))) {
-     return false;
-   }
-   var doneTodo = {'title': title, 'done': true};
-   if (doneTodos.any((e) => mapEquals<String, dynamic>(doneTodo, e))) {
-     return false;
-   }
-   doingTodos.add(todo);  
-    return true; 
-  }
-
-  void updateTodos(){
-    var newTodos = <Map<String, dynamic>>[];
-    newTodos.addAll([
-      ...doingTodos,
-      ...doneTodos,
-      ]);
-      var newTask = task.value!.copyWith(todos: newTodos);
-      int oldIdx = tasks.indexOf(task.value);
-      tasks[oldIdx] = newTask;
-      tasks.refresh();
-  }
-
-  void doneTodo(String title) {
-    var doingTodo = {'title': title, 'done': false};
-    int index = doingTodos.indexWhere((e) => mapEquals<String, dynamic>(doingTodo, e));
-    doingTodos.removeAt(index);
-    var doneTodo = {'title': title, 'done': true};
-    doneTodos.add(doneTodo);
-    doingTodos.refresh();
-    doneTodos.refresh();
-
-  }
-
-  void deleteDoneTodo(dynamic doneTodo) {
-    int index = doneTodos.indexWhere((e) => 
-    mapEquals<String, dynamic>(doneTodo, e));
-    doneTodos.removeAt(index);
-    doneTodos.refresh();
-  }
-
-
-  bool isTodosEmpty(){
-    return task.value?.todos == null || task.value!.todos!.isEmpty;
-  }
-
-  int getDoneTodo(Task task) {
-    var res = 0;
-    for (int i = 0; i < task.todos!.length; i++) {
-      if(task.todos![i]['done'] == true) {
-        res += 1;
-      }
-  }
-  return res;
-  }
-
-  int getTotalTask(){
-    var res = 0;
-    for (int i = 0; i < tasks.length; i++) {
-      if(tasks[i].todos != null) {
-        res += tasks[i].todos!.length;
-      }
-  }
-  return res;
-  }
-
-  int getTotalDoneTask(){
-    var res = 0;
-    for (int i = 0; i < tasks.length; i++) {
-      if(tasks[i].todos != null) {
-        for (int j = 0; j < tasks[i].todos!.length; j++) {
-          if(tasks[i].todos![j]['done'] == true) {
-            res += 1;
-          }
-        }
-      }
+  /// Adds a todo to the open list. Returns false if the list already has it.
+  bool addTodo(String title) {
+    if ([...doingTodos, ...doneTodos].any((todo) => todo.title == title)) {
+      return false;
     }
-    return res;
+    doingTodos.add(Todo(title: title));
+    _saveOpenTask();
+    return true;
   }
 
+  void completeTodo(Todo todo) {
+    if (!doingTodos.remove(todo)) return;
+    doneTodos.add(todo.copyWith(done: true));
+    _saveOpenTask();
+  }
+
+  void deleteDoneTodo(Todo todo) {
+    if (doneTodos.remove(todo)) _saveOpenTask();
+  }
+
+  /// Runs after every change, so nothing is lost if the app is closed while
+  /// the detail page is open.
+  void _saveOpenTask() {
+    final task = _openTask;
+    if (task == null) return;
+    final index = tasks.indexOf(task);
+    if (index == -1) return;
+    tasks[index] = tasks[index].copyWith(todos: [...doingTodos, ...doneTodos]);
+  }
+
+  int get totalTodos => tasks.fold(0, (sum, task) => sum + task.todos.length);
+
+  int get totalDoneTodos => tasks.fold(0, (sum, task) => sum + task.doneCount);
 }

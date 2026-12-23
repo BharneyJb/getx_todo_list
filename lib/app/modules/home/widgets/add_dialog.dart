@@ -1,148 +1,145 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:get/get.dart';
-import 'package:get/get_connect/http/src/utils/utils.dart';
+import 'package:getx_todo_list/app/core/material.dart';
 import 'package:getx_todo_list/app/core/utils/extensions.dart';
 
+import '../../../core/values/icons.dart';
+import '../../../data/services/storage/models/task.dart';
 import '../controller.dart';
 
-class AddDialog extends StatelessWidget {
-  final homeCtrl = Get.find<HomeController>();
-  AddDialog({Key? key}) : super(key: key);
+class AddDialog extends StatefulWidget {
+  const AddDialog({super.key});
+
+  @override
+  State<AddDialog> createState() => _AddDialogState();
+}
+
+class _AddDialogState extends State<AddDialog> {
+  final _homeCtrl = Get.find<HomeController>();
+  final _formKey = GlobalKey<FormState>();
+  final _titleCtrl = TextEditingController();
+  Task? _selected;
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    final task = _selected;
+    if (task == null) {
+      EasyLoading.showError('Please select a task type');
+      return;
+    }
+    if (_homeCtrl.addTodoTo(task, _titleCtrl.text.trim())) {
+      EasyLoading.showSuccess('Todo item added');
+      Get.back();
+    } else {
+      EasyLoading.showError('Todo item already exists');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return WillPopScope(
-      onWillPop: () async {
-        
-        
-        return false;
-      },
-      child: Scaffold(
-        body: Form(
-          key: homeCtrl.formKey,
-          child: ListView(children: [
-            Padding(
-              padding: EdgeInsets.all(3.0.wp),
-              child: Row(
+    return Scaffold(
+      body: SafeArea(
+        child: Form(
+          key: _formKey,
+          child: ListView(
+            children: [
+              Padding(
+                padding: EdgeInsets.all(3.0.wp),
+                child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     IconButton(
-                      onPressed: () {
-                        Get.back();
-                        homeCtrl.editCtrl.clear();
-                        homeCtrl.changeTask(null);
-                      },
+                      onPressed: Get.back,
+                      tooltip: 'Close',
                       icon: const Icon(Icons.close),
                     ),
                     TextButton(
-                      style: ButtonStyle(
-                        overlayColor:
-                            MaterialStateProperty.all(Colors.transparent),
+                      style: const ButtonStyle(
+                        overlayColor: WidgetStatePropertyAll(
+                          Colors.transparent,
+                        ),
                       ),
-                      onPressed: () {
-                        if (homeCtrl.formKey.currentState!.validate()) {
-                          if(homeCtrl.task.value == null){
-                            EasyLoading.showError('Please select a task type');
-                        } else{
-                          var success = homeCtrl.updateTask(
-                            homeCtrl.task.value!,
-                            homeCtrl.editCtrl.text,
-                          );
-                          if (success) {
-                            EasyLoading.showSuccess('Todo item added');
-                            Get.back();
-                            homeCtrl.changeTask(null);
-      
-                        } else{
-                          EasyLoading.showError('Todo item already exists');
-                        }
-                        homeCtrl.editCtrl.clear();
-                        }
-                      }
-                    },  
+                      onPressed: _submit,
                       child: Text('Done', style: TextStyle(fontSize: 14.0.sp)),
-                    )
-                  ]),
-            ),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 5.0.wp),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 5.0.wp),
+                child: Text(
+                  'New Task',
+                  style: TextStyle(
+                    fontSize: 24.0.sp,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 5.0.wp),
+                child: TextFormField(
+                  controller: _titleCtrl,
+                  decoration: InputDecoration(
+                    focusedBorder: UnderlineInputBorder(
+                      borderSide: BorderSide(color: Colors.grey[400]!),
+                    ),
+                  ),
+                  autofocus: true,
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Please enter your todo item';
+                    }
+                    return null;
+                  },
+                ),
+              ),
+              Padding(
+                padding: EdgeInsets.only(
+                  top: 5.0.wp,
+                  left: 5.0.wp,
+                  right: 5.0.wp,
+                  bottom: 2.0.wp,
+                ),
+                child: Text(
+                  'Add to',
+                  style: TextStyle(fontSize: 14.0.sp, color: Colors.grey),
+                ),
+              ),
+              for (final task in _homeCtrl.tasks) _buildOption(task),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOption(Task task) {
+    return InkWell(
+      onTap: () => setState(() => _selected = task),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: 3.0.wp, horizontal: 5.0.wp),
+        child: Row(
+          children: [
+            Icon(iconFor(task.icon), color: HexColor.fromHex(task.color)),
+            SizedBox(width: 3.0.wp),
+            Expanded(
               child: Text(
-                'New Task',
+                task.title,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 24.0.sp,
+                  fontSize: 12.0.sp,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: 5.0.wp),
-              child: TextFormField(
-                controller: homeCtrl.editCtrl,
-                decoration: InputDecoration(
-                  focusedBorder: UnderlineInputBorder(
-                    borderSide: BorderSide(color: Colors.grey[400]!),
-                  ),
-                ),
-                autofocus: true,
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Please enter your todo item';
-                  }
-                  return null;
-                },
-              ),
-            ),
-            Padding(
-              padding: EdgeInsets.only(
-                  top: 5.0.wp, left: 5.0.wp, right: 5.0.wp, bottom: 2.0.wp),
-              child: Text(
-                'Add to',
-                style: TextStyle(fontSize: 14.0.sp, color: Colors.grey),
-              ),
-            ),
-            ...homeCtrl.tasks
-                .map(
-                  (e) => Obx(
-                    () => InkWell(
-                      onTap: () {
-                        homeCtrl.changeTask(e);
-                      },
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          vertical: 3.0.wp,
-                          horizontal: 5.0.wp,
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(
-                                    IconData(e.icon, fontFamily: 'MaterialIcons'),
-                                    color: HexColor.fromHex(e.color)),
-                                SizedBox(
-                                  width: 3.0.wp,
-                                ),
-                                Text(
-                                  e.title,
-                                  style: TextStyle(
-                                    fontSize: 12.0.sp,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (homeCtrl.task.value == e)
-                              const Icon(Icons.check, color: Colors.blue)
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-                .toList()
-          ]),
+            if (_selected == task) const Icon(Icons.check, color: Colors.blue),
+          ],
         ),
       ),
     );

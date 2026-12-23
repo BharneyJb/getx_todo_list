@@ -9,6 +9,7 @@ class TaskRepository {
   List<Task> readTasks() {
     return taskProvider.readTasks();
   }
+
   void writeTasks(List<Task> tasks) {
     taskProvider.writeTasks(tasks);
   }

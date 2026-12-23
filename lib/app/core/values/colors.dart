@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import '../material.dart';
 
 const purple = Color(0xFF6A1B9A);
 const pink = Color(0xFFE91E63);
