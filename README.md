@@ -25,6 +25,8 @@ flutter run
 flutter test
 ```
 
+To build a version people can try in a browser, run `tool/build_demo.sh`. It opens on sample tasks and starts again on every visit. Reminders only work in the Android app.
+
 ## How it's organised
 
 - `lib/app/data`: what gets saved, plus storage and reminders
