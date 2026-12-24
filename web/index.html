@@ -18,21 +18,42 @@
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="description" content="Finish big things one small step at a time.">
 
   <!-- iOS meta tags & icons -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="getx_todo_list">
+  <meta name="apple-mobile-web-app-title" content="Pebbly">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
 
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
-  <title>getx_todo_list</title>
+  <title>Pebbly</title>
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <script>
+    // Private windows and sandboxed pages can block storage. The app still
+    // runs there, but forgets everything when the page closes.
+    try {
+      window.localStorage.length;
+    } catch (_) {
+      const items = new Map();
+      Object.defineProperty(window, 'localStorage', {
+        value: {
+          getItem: (key) => items.get(key) ?? null,
+          setItem: (key, value) => void items.set(key, String(value)),
+          removeItem: (key) => void items.delete(key),
+          clear: () => items.clear(),
+          key: (index) => [...items.keys()][index] ?? null,
+          get length() {
+            return items.size;
+          },
+        },
+      });
+    }
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
