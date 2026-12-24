@@ -67,8 +67,8 @@ class _TaskPageState extends State<TaskPage> {
         final task = _tasks.taskById(widget.taskId);
         // Only while the page closes after its task is deleted.
         if (task == null) return const SizedBox.shrink();
-        final open = task.todos.where((todo) => !todo.done);
-        final done = task.todos.where((todo) => todo.done);
+        final open = task.todos.where((todo) => !todo.settledOn(_tasks.today));
+        final done = task.todos.where((todo) => todo.settledOn(_tasks.today));
         final unplanned = task.todos.where(
           (todo) => Planner.needsPlan(todo, _tasks.today),
         );
@@ -100,7 +100,7 @@ class _TaskPageState extends State<TaskPage> {
                               ),
                             for (final todo in open)
                               TodoRow(
-                                key: ValueKey((todo.id, todo.done)),
+                                key: ValueKey((todo.id, todo.due, todo.done)),
                                 task: task,
                                 todo: todo,
                               ),
@@ -124,7 +124,7 @@ class _TaskPageState extends State<TaskPage> {
                               ),
                             for (final todo in done)
                               TodoRow(
-                                key: ValueKey((todo.id, todo.done)),
+                                key: ValueKey((todo.id, todo.due, todo.done)),
                                 task: task,
                                 todo: todo,
                               ),
@@ -185,6 +185,13 @@ class _TaskPageState extends State<TaskPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(iconFor(task.icon), color: ink, size: 30),
+                    if (task.category != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        task.category!.label,
+                        style: context.text.labelMedium!.copyWith(color: ink),
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     Text(
                       task.title,
@@ -199,7 +206,10 @@ class _TaskPageState extends State<TaskPage> {
                           ? 'No todos yet'
                           : task.finished
                           ? 'Finished'
-                          : '${count(task.leftCount, 'todo')} to go',
+                          : task.restingOn(_tasks.today)
+                          ? 'Done for now'
+                          : '${count(task.leftCountOn(_tasks.today), 'todo')} '
+                                'to go',
                       style: context.text.bodyLarge!.copyWith(color: ink),
                     ),
                     if (badge != null) ...[const SizedBox(height: 10), badge],
@@ -212,7 +222,7 @@ class _TaskPageState extends State<TaskPage> {
                 child: SizedBox(
                   height: 190,
                   child: StoneStack(
-                    done: task.doneCount,
+                    done: task.doneCountOn(_tasks.today),
                     total: task.todos.length,
                     color: paler(color),
                     outline: ink.withValues(alpha: 0.6),

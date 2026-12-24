@@ -6,13 +6,20 @@ import '../controllers/task_controller.dart';
 import '../core/icons.dart';
 import '../core/material.dart';
 import '../core/theme.dart';
+import '../data/category.dart';
 import '../data/todo.dart';
 import '../widgets/buddy_editor.dart';
 import '../widgets/choice.dart';
 import '../widgets/pebble.dart';
 import '../widgets/stone_stack.dart';
 
-typedef _Starter = ({String title, int icon, int color, List<String> todos});
+typedef _Starter = ({
+  String title,
+  int icon,
+  int color,
+  TaskCategory? category,
+  List<String> todos,
+});
 
 /// Ready-made tasks that also show what a task and its todos look like.
 const _starters = <_Starter>[
@@ -20,12 +27,14 @@ const _starters = <_Starter>[
     title: 'Get fit',
     icon: 6,
     color: 1,
+    category: TaskCategory.fitness,
     todos: ['Pick three workout days', 'Take a 20 minute walk', 'Plan a meal'],
   ),
   (
     title: 'Save money',
     icon: 4,
     color: 2,
+    category: null,
     todos: [
       'List last month’s spending',
       'Set a weekly limit',
@@ -36,12 +45,14 @@ const _starters = <_Starter>[
     title: 'Learn something new',
     icon: 2,
     color: 3,
+    category: TaskCategory.learning,
     todos: ['Choose a topic', 'Find one good course', 'Study for 25 minutes'],
   ),
   (
     title: 'Start a side project',
     icon: 5,
     color: 4,
+    category: TaskCategory.work,
     todos: [
       'Write the idea in one line',
       'Tell a friend',
@@ -52,12 +63,14 @@ const _starters = <_Starter>[
     title: 'Sort out the house',
     icon: 1,
     color: 7,
+    category: null,
     todos: ['Clear one drawer', 'Do the laundry', 'Fix one broken thing'],
   ),
   (
     title: 'Read more',
     icon: 7,
     color: 6,
+    category: TaskCategory.learning,
     todos: ['Choose a book', 'Read ten pages', 'Leave it by the bed'],
   ),
 ];
@@ -97,6 +110,7 @@ class _WelcomePageState extends State<WelcomePage> {
         title: starter.title,
         icon: starter.icon,
         color: stoneColors[starter.color].toARGB32(),
+        category: starter.category,
         todos: [
           for (final (i, title) in starter.todos.indexed)
             // One todo from each is due today, so the first day has a start.

@@ -3,8 +3,10 @@ import 'package:get/get.dart';
 
 import 'app/core/dates.dart';
 import 'app/core/theme.dart';
+import 'app/data/category.dart';
 import 'app/data/profile.dart';
 import 'app/data/reminders.dart';
+import 'app/data/repeat.dart';
 import 'app/data/storage.dart';
 import 'app/data/task.dart';
 import 'app/data/todo.dart';
@@ -66,6 +68,7 @@ List<Task> sampleTasks(DateTime today) {
     int stone,
     List<Todo> todos, {
     int? deadline,
+    TaskCategory? category,
   }) => Task(
     id: newId(),
     title: title,
@@ -73,21 +76,52 @@ List<Task> sampleTasks(DateTime today) {
     color: stoneColors[stone].toARGB32(),
     todos: todos,
     deadline: deadline == null ? null : day(deadline),
+    category: category,
   );
+  Todo habit(String title, Repeat repeat, int remindAt, List<int> daysAgo) =>
+      Todo(
+        id: newId(),
+        title: title,
+        due: today,
+        times: [remindAt],
+        repeat: repeat,
+        doneDays: [for (final n in daysAgo) day(-n)],
+      );
   return [
-    task('Launch my portfolio', 5, 3, [
-      done('Pick four projects', 5),
-      done('Write the about page', 1),
-      done('Choose a domain', 0),
-      todo('Record a demo video', due: 0, remindAt: 18 * 60),
-      todo('Ask Tobi for feedback', due: 1),
-    ], deadline: 2),
-    task('Get fit', 6, 1, [
-      done('Find my trainers', 1),
-      todo('Plan three workouts', due: 0),
-      todo('Buy running shoes'),
-      todo('Cook a proper meal'),
-    ], deadline: 6),
+    task(
+      'Launch my portfolio',
+      5,
+      3,
+      [
+        done('Pick four projects', 5),
+        done('Write the about page', 1),
+        done('Choose a domain', 0),
+        todo('Record a demo video', due: 0, remindAt: 18 * 60),
+        todo('Ask Tobi for feedback', due: 1),
+      ],
+      deadline: 2,
+      category: TaskCategory.work,
+    ),
+    task(
+      'Get fit',
+      6,
+      1,
+      [
+        done('Find my trainers', 1),
+        habit('Take a 20 minute walk', const Repeat.daily(), 17 * 60, [
+          6,
+          5,
+          3,
+          2,
+          1,
+        ]),
+        todo('Plan three workouts', due: 0),
+        todo('Buy running shoes'),
+        todo('Cook a proper meal'),
+      ],
+      deadline: 6,
+      category: TaskCategory.fitness,
+    ),
     task('Save for a trip', 4, 2, [
       done('Pick where to go', 6),
       done('Set a weekly limit', 0),

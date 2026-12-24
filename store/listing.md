@@ -23,15 +23,23 @@ MAKE IT YOURS
 
 KNOW WHAT'S NEXT
 • Today gathers the todos that matter now, from every task.
-• Give each task a deadline and an urgency. The most pressing come first.
+• Give each task a deadline and a high, medium or low priority. The most pressing come first.
+• Sort tasks into work, learning, fitness, spiritual growth and personal development.
 • Not sure when to do it? Pebbly picks days and times for you, and you can change any of them.
-• Reminders that ring until you answer. Mark the todo done or snooze it for 10 minutes.
-• Todos that slipped wait at the top, ready to be rescued.
+• Reminders that ring for half a minute, with your own pebble hopping for attention. Mark the todo done or snooze it for 10 minutes.
+• Todos that slipped wait at the top. Catch up on them one by one, or move them all to tomorrow.
+
+BUILD HABITS THAT LAST
+• Repeat a todo daily, weekly or monthly, on the days you pick.
+• Set as many reminders a day as you need.
+• An hour later, Pebbly asks how it went. Done? Need more time? Move it to tomorrow?
+• Start each morning with a few words of encouragement. Turn them off any time.
 
 SEE HOW FAR YOU'VE COME
 • Watch each task's stack grow.
 • Build a streak, one todo a day.
-• Look back over your last seven days.
+• See each week and month, by category and by habit.
+• Get a short report every Sunday.
 
 PRIVATE BY DESIGN
 • No account, no ads, no tracking.

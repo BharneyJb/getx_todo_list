@@ -1,4 +1,6 @@
 import 'dart:math';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import '../core/material.dart';
 import '../core/theme.dart';
@@ -207,6 +209,63 @@ void paintFace(
   }
 }
 
+/// Paints a whole pebble with feet. [breath] stretches it a little.
+void paintBuddy(
+  Canvas canvas,
+  Size size,
+  Color color, {
+  required PebbleFace face,
+  required PebbleMood mood,
+  double breath = 0,
+  double blink = 0,
+}) {
+  final feet = Paint()..color = Color.lerp(color, _shade, 0.3)!;
+  for (final x in [0.36, 0.64]) {
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(size.width * x, size.height * 0.94),
+        width: size.width * 0.16,
+        height: size.height * 0.11,
+      ),
+      feet,
+    );
+  }
+  final height = size.height * 0.94 * (1 + breath);
+  final rect = Rect.fromLTWH(
+    0,
+    size.height * 0.95 - height,
+    size.width,
+    height,
+  );
+  paintStone(canvas, rect, color, 7);
+  paintFace(canvas, rect, color, face: face, mood: mood, blink: blink);
+}
+
+/// A happy pebble as a PNG image, for reminders outside the app.
+Future<Uint8List> pebbleImage(
+  Color color,
+  PebbleFace face, {
+  double blink = 0,
+}) async {
+  const size = Size(368, 316); // Sharp at 92 dp on the densest screens.
+  final recorder = ui.PictureRecorder();
+  paintBuddy(
+    Canvas(recorder),
+    size,
+    color,
+    face: face,
+    mood: PebbleMood.happy,
+    blink: blink,
+  );
+  final image = await recorder.endRecording().toImage(
+    size.width.round(),
+    size.height.round(),
+  );
+  final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+  image.dispose();
+  return bytes!.buffer.asUint8List();
+}
+
 /// Someone's own pebble. It breathes and blinks, unless the phone is set to
 /// reduce motion.
 class PebbleBuddy extends StatefulWidget {
@@ -285,26 +344,15 @@ class _BuddyPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final breath = sin(life.value * pi * 4) * 0.012;
     final blink = max(0.0, 1 - (life.value - 0.7).abs() * 45);
-    final feet = Paint()..color = Color.lerp(color, _shade, 0.3)!;
-    for (final x in [0.36, 0.64]) {
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: Offset(size.width * x, size.height * 0.94),
-          width: size.width * 0.16,
-          height: size.height * 0.11,
-        ),
-        feet,
-      );
-    }
-    final height = size.height * 0.94 * (1 + breath);
-    final rect = Rect.fromLTWH(
-      0,
-      size.height * 0.95 - height,
-      size.width,
-      height,
+    paintBuddy(
+      canvas,
+      size,
+      color,
+      face: face,
+      mood: mood,
+      breath: breath,
+      blink: blink,
     );
-    paintStone(canvas, rect, color, 7);
-    paintFace(canvas, rect, color, face: face, mood: mood, blink: blink);
   }
 
   @override

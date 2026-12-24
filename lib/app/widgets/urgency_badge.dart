@@ -22,7 +22,7 @@ class UrgencyBadge extends StatelessWidget {
     if (urgency == Urgency.finished || (onlyPressing && !pressing)) return null;
     final deadline = task.deadline;
     if (deadline == null) {
-      return pressing ? UrgencyBadge._('Urgent', urgency) : null;
+      return pressing ? UrgencyBadge._('High priority', urgency) : null;
     }
     return UrgencyBadge._(describeDeadline(deadline, today), urgency);
   }
