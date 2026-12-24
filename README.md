@@ -7,7 +7,7 @@ Finish big things one small step at a time. Pebbly is a Flutter app for Android 
 - A **task** is something bigger you want to finish, like "Move house".
 - A **todo** is one small step towards a task, like "Book a van".
 
-A task can have a deadline and an urgency, and the most pressing tasks come first. **Plan it for me** picks days and times for todos that don't have one. Reminders ring with a full-screen page until you answer them, or chime once if you prefer.
+A task can have a deadline and an urgency, and the most pressing tasks come first. **Plan it for me** picks days and times for todos that don't have one. Reminders ring for about half a minute, or chime once if you prefer. They fill the screen if the phone is locked, and your pebble hops on top of a small stack of stones if you're using another app.
 
 Each todo you do sets a stone on its task's stack. When the stack is full, the task is finished.
 
@@ -25,13 +25,17 @@ You need Flutter 3.47 or later and Android SDK 37.
 flutter pub get
 flutter run
 flutter test
+cd android && ./gradlew :app:testDebugUnitTest
 ```
+
+The last line tests the Kotlin code behind reminders, once the app has been built.
 
 ## How it's organised
 
 - `lib/app/data`: what gets saved, plus storage, reminders and the planner
 - `lib/app/controllers`: the rules for tasks, todos, streaks and the profile
 - `lib/app/pages` and `lib/app/widgets`: the screens and what they're made of
+- `android/app/src/main/kotlin`: delivers reminders while the app is closed, with its own pop-up
 - `tool/render_brand.dart`: draws the icon, splash and notification images
 - `tool/make_sounds.py`: makes the two reminder sounds
 

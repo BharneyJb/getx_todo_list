@@ -25,7 +25,7 @@ KNOW WHAT'S NEXT
 • Today gathers the todos that matter now, from every task.
 • Give each task a deadline and an urgency. The most pressing come first.
 • Not sure when to do it? Pebbly picks days and times for you, and you can change any of them.
-• Reminders that ring until you answer. Mark the todo done or snooze it for 10 minutes.
+• Reminders that ring for half a minute, with your own pebble hopping for attention. Mark the todo done or snooze it for 10 minutes.
 • Todos that slipped wait at the top, ready to be rescued.
 
 SEE HOW FAR YOU'VE COME

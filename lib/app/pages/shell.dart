@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 
+import '../controllers/profile_controller.dart';
 import '../controllers/task_controller.dart';
 import '../core/material.dart';
 import '../core/theme.dart';
+import '../data/profile.dart';
 import '../data/reminders.dart';
 import '../widgets/complete.dart';
+import '../widgets/pebble.dart';
 import '../widgets/task_sheet.dart';
 import '../widgets/todo_sheet.dart';
 import 'reminder_page.dart';
@@ -26,12 +29,16 @@ class Shell extends StatefulWidget {
 class _ShellState extends State<Shell> {
   final _tasks = Get.find<TaskController>();
   final _reminders = Get.find<ReminderService>();
+  final _profile = Get.find<ProfileController>();
   late final List<Worker> _workers;
   late final AppLifecycleListener _lifecycle;
   Timer? _nextReminder;
 
   /// The reminder on screen, so that it isn't opened twice.
   int? _showing;
+
+  /// The stone and face last drawn for reminders.
+  (int, PebbleFace)? _drawn;
   int _tab = 0;
 
   @override
@@ -40,6 +47,7 @@ class _ShellState extends State<Shell> {
     _workers = [
       ever(_reminders.events, _answer),
       ever(_tasks.tasks, (_) => _waitForNext()),
+      ever(_profile.profile, (_) => _drawPebble()),
     ];
     _lifecycle = AppLifecycleListener(
       onResume: () {
@@ -52,6 +60,7 @@ class _ShellState extends State<Shell> {
       _answer(_reminders.events.value);
       _waitForNext();
     });
+    _drawPebble();
   }
 
   @override
@@ -62,6 +71,18 @@ class _ShellState extends State<Shell> {
     _lifecycle.dispose();
     _nextReminder?.cancel();
     super.dispose();
+  }
+
+  /// Keeps the pebble on reminders the same as the one in the app.
+  Future<void> _drawPebble() async {
+    final (stone, face) = (_profile.value.stone, _profile.value.face);
+    if (!_reminders.supported || _drawn == (stone, face)) return;
+    _drawn = (stone, face);
+    final color = stoneColors[stone];
+    await _reminders.savePebble(
+      awake: await pebbleImage(color, face),
+      blinking: await pebbleImage(color, face, blink: 1),
+    );
   }
 
   /// Opens the reminder screen on time if the app is in use, when Android

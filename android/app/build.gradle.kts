@@ -15,13 +15,10 @@ if (keyPropertiesFile.exists()) {
 
 android {
     namespace = "com.bharneyjb.pebbly"
-    // The reminders package needs a newer version than Flutter's default.
     compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
-        // The reminders package needs this on older versions of Android.
-        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -52,6 +49,10 @@ android {
         }
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+    }
+
     buildTypes {
         release {
             // Without an upload key, the debug key still allows test installs.
@@ -69,7 +70,9 @@ kotlin {
 }
 
 dependencies {
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    implementation("androidx.core:core:1.19.0")
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.16.1")
 }
 
 flutter {

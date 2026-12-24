@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:get/get.dart';
 import 'package:getx_todo_list/app/controllers/profile_controller.dart';
@@ -42,6 +43,15 @@ class FakeReminders extends ReminderService {
 
   @override
   Future<bool> canFillScreen() async => fullAccess;
+
+  @override
+  Future<bool> canPopUp() async => fullAccess;
+
+  @override
+  Future<void> savePebble({
+    required Uint8List awake,
+    required Uint8List blinking,
+  }) async {}
 
   @override
   Future<void> leaveLockScreen() async {}

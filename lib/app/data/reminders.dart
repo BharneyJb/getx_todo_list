@@ -1,8 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:get/get.dart';
-import 'package:timezone/timezone.dart' as tz;
 
 import 'task.dart';
 import 'todo.dart';
@@ -12,89 +10,82 @@ enum ReminderAction { open, done, snooze }
 
 typedef ReminderEvent = ({int todoId, ReminderAction action});
 
-/// Reminds people of todos with a sound, a vibration and, when the phone is
-/// locked, a screen of its own.
+/// Reminds people of todos with a sound, a vibration and the person's own
+/// pebble: on top of other apps, or on the whole screen if the phone is locked.
+/// The Kotlin code next to MainActivity does the work, because reminders have
+/// to arrive while the app is closed.
 class ReminderService extends GetxService {
   /// Stands in for a todo's id in the reminder people can try out.
   static const testId = 1;
 
-  static const _screen = MethodChannel('pebbly/reminders');
-  final _plugin = FlutterLocalNotificationsPlugin();
+  static const _phone = MethodChannel('pebbly/reminders');
 
-  /// The latest reminder to be tapped or to open the app.
+  /// The latest reminder to be answered or to open the app.
   final events = Rxn<ReminderEvent>();
 
   bool get supported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  AndroidFlutterLocalNotificationsPlugin? get _android => _plugin
-      .resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin
-      >();
-
   Future<ReminderService> init() async {
     if (!supported) return this;
-    await _plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('ic_notification'),
-      ),
-      onDidReceiveNotificationResponse: _receive,
-    );
-    // The first version's reminders used the phone's default sound.
-    await _android?.deleteNotificationChannel(channelId: 'reminders');
-    final launch = await _plugin.getNotificationAppLaunchDetails();
-    final response = launch?.notificationResponse;
-    if (launch?.didNotificationLaunchApp == true && response != null) {
-      _receive(response);
-    }
+    _phone.setMethodCallHandler((call) async {
+      if (call.method == 'chosen') await _takeChoice();
+    });
+    await _takeChoice();
     return this;
   }
 
-  void _receive(NotificationResponse response) {
-    final todoId = int.tryParse(response.payload ?? '');
-    if (todoId == null) return;
+  Future<void> _takeChoice() async {
+    final choice = await _phone.invokeMapMethod<String, Object?>('takeChoice');
+    if (choice == null) return;
     events.value = (
-      todoId: todoId,
+      todoId: choice['id']! as int,
       action:
-          ReminderAction.values.asNameMap()[response.actionId] ??
+          ReminderAction.values.asNameMap()[choice['action']] ??
           ReminderAction.open,
     );
   }
 
   // Permissions
 
+  Future<bool> _allows(String question) async =>
+      !supported || (await _phone.invokeMethod<bool>(question) ?? false);
+
+  Future<void> _tell(String method, [Object? arguments]) async {
+    if (supported) await _phone.invokeMethod<void>(method, arguments);
+  }
+
   /// Asks to send notifications. Returns false if the person says no.
-  Future<bool> requestPermission() async =>
-      !supported || (await _android?.requestNotificationsPermission() ?? true);
+  Future<bool> requestPermission() => _allows('requestPermission');
 
   /// Whether reminders can arrive to the minute.
-  Future<bool> canBeExact() async =>
-      !supported || (await _android?.canScheduleExactNotifications() ?? true);
+  Future<bool> canBeExact() => _allows('canBeExact');
 
-  Future<void> requestExact() async => _android?.requestExactAlarmsPermission();
+  Future<void> requestExact() => _tell('requestExact');
 
   /// Whether reminders can fill the lock screen.
-  Future<bool> canFillScreen() async =>
-      !supported ||
-      (await _screen.invokeMethod<bool>('canFillScreen') ?? false);
+  Future<bool> canFillScreen() => _allows('canFillScreen');
 
-  Future<void> requestFillScreen() async =>
-      _android?.requestFullScreenIntentPermission();
+  Future<void> requestFillScreen() => _tell('requestFillScreen');
+
+  /// Whether the pebble can pop up on top of other apps. If not, reminders use
+  /// the phone's standard pop-up, which can't be redesigned.
+  Future<bool> canPopUp() => _allows('canPopUp');
+
+  Future<void> requestPopUp() => _tell('requestPopUp');
 
   /// Puts the lock screen back on top once a reminder has been answered.
-  Future<void> leaveLockScreen() async {
-    if (supported) await _screen.invokeMethod<void>('leaveLockScreen');
-  }
+  Future<void> leaveLockScreen() => _tell('leaveLockScreen');
 
   // Scheduling
 
   /// Makes the reminder for [todo] match its current state. It rings for half
   /// a minute if [ring] is set, and chimes once if not.
   Future<void> update(Todo todo, Task task, {required bool ring}) async {
-    if (!supported) return;
-    await _plugin.cancel(id: todo.id);
     final time = todo.reminderTime;
-    if (todo.done || time == null || !time.isAfter(DateTime.now())) return;
+    if (todo.done || time == null || !time.isAfter(DateTime.now())) {
+      return cancel(todo.id);
+    }
     await _schedule(
       id: todo.id,
       title: todo.title,
@@ -106,17 +97,14 @@ class ReminderService extends GetxService {
   }
 
   /// Sends a pretend reminder in ten seconds.
-  Future<void> test({required bool ring, required Color color}) async {
-    if (!supported) return;
-    await _schedule(
-      id: testId,
-      title: 'This is a test reminder',
-      body: 'This is how your todos will reach you',
-      time: DateTime.now().add(const Duration(seconds: 10)),
-      color: color,
-      ring: ring,
-    );
-  }
+  Future<void> test({required bool ring, required Color color}) => _schedule(
+    id: testId,
+    title: 'This is a test reminder',
+    body: 'Your todos will look like this',
+    time: DateTime.now().add(const Duration(seconds: 10)),
+    color: color,
+    ring: ring,
+  );
 
   Future<void> _schedule({
     required int id,
@@ -125,70 +113,23 @@ class ReminderService extends GetxService {
     required DateTime time,
     required Color color,
     required bool ring,
-  }) async {
-    final exact = await canBeExact();
-    await _plugin.zonedSchedule(
-      id: id,
-      title: title,
-      body: body,
-      payload: '$id',
-      scheduledDate: tz.TZDateTime.from(time, tz.UTC),
-      notificationDetails: NotificationDetails(
-        android: _details(ring: ring, color: color),
-      ),
-      androidScheduleMode: exact
-          ? AndroidScheduleMode.exactAllowWhileIdle
-          : AndroidScheduleMode.inexactAllowWhileIdle,
-    );
-  }
+  }) => _tell('schedule', {
+    'id': id,
+    'title': title,
+    'body': body,
+    'time': time.millisecondsSinceEpoch,
+    'color': color.toARGB32(),
+    'ring': ring,
+  });
 
-  AndroidNotificationDetails _details({
-    required bool ring,
-    required Color color,
-  }) => AndroidNotificationDetails(
-    ring ? 'ring_1' : 'chime_1',
-    ring ? 'Ringing reminders' : 'Quiet reminders',
-    channelDescription: ring ? 'Rings for half a minute' : 'Chimes once',
-    importance: Importance.max,
-    priority: Priority.max,
-    category: AndroidNotificationCategory.reminder,
-    visibility: NotificationVisibility.public,
-    sound: RawResourceAndroidNotificationSound(
-      ring ? 'pebble_ring' : 'pebble_chime',
-    ),
-    // Follows the ringer, so silent mode still means silent.
-    audioAttributesUsage: ring
-        ? AudioAttributesUsage.notificationRingtone
-        : AudioAttributesUsage.notification,
-    vibrationPattern: Int64List.fromList([
-      0,
-      for (var i = 0; i < (ring ? 16 : 1); i++) ...[
-        120,
-        90,
-        120,
-        90,
-        260,
-        if (i < 15) 1070,
-      ],
-    ]),
-    color: color,
-    largeIcon: const DrawableResourceAndroidBitmap('splash_pebble'),
-    fullScreenIntent: ring,
-    actions: const [
-      AndroidNotificationAction('done', 'Done', showsUserInterface: true),
-      AndroidNotificationAction(
-        'snooze',
-        'Snooze 10 min',
-        showsUserInterface: true,
-      ),
-    ],
-  );
+  /// Cancels a reminder, and silences it if it has already arrived.
+  Future<void> cancel(int id) => _tell('cancel', id);
 
-  Future<void> cancel(int id) async {
-    if (supported) await _plugin.cancel(id: id);
-  }
+  Future<void> cancelAll() => _tell('cancelAll');
 
-  Future<void> cancelAll() async {
-    if (supported) await _plugin.cancelAll();
-  }
+  /// Saves pictures of the person's pebble for reminders to use.
+  Future<void> savePebble({
+    required Uint8List awake,
+    required Uint8List blinking,
+  }) => _tell('savePebble', {'awake': awake, 'blinking': blinking});
 }

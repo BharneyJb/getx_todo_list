@@ -14,7 +14,10 @@ Future<bool> prepareReminders(BuildContext context) async {
   if (!await reminders.requestPermission()) return false;
   final profile = Get.find<ProfileController>();
   if (profile.value.reminderSetupSeen) return true;
-  final ready = await reminders.canBeExact() && await reminders.canFillScreen();
+  final ready =
+      await reminders.canBeExact() &&
+      await reminders.canFillScreen() &&
+      await reminders.canPopUp();
   if (!ready && context.mounted) await showReminderSetup(context);
   profile.save(profile.value.copyWith(reminderSetupSeen: true));
   return true;
@@ -38,12 +41,12 @@ class _ReminderSetup extends StatefulWidget {
 class _ReminderSetupState extends State<_ReminderSetup> {
   final _reminders = Get.find<ReminderService>();
   late final AppLifecycleListener _lifecycle;
-  bool _exact = false, _screen = false, _testing = false;
+  bool _exact = false, _screen = false, _popUp = false, _testing = false;
 
   @override
   void initState() {
     super.initState();
-    // Both are switched on in the phone's settings, so check on the way back.
+    // These are switched on in the phone's settings, so check on the way back.
     _lifecycle = AppLifecycleListener(onResume: _check);
     _check();
   }
@@ -57,10 +60,12 @@ class _ReminderSetupState extends State<_ReminderSetup> {
   Future<void> _check() async {
     final exact = await _reminders.canBeExact();
     final screen = await _reminders.canFillScreen();
+    final popUp = await _reminders.canPopUp();
     if (!mounted) return;
     setState(() {
       _exact = exact;
       _screen = screen;
+      _popUp = popUp;
     });
   }
 
@@ -105,9 +110,16 @@ class _ReminderSetupState extends State<_ReminderSetup> {
           const SizedBox(height: 10),
           _Setting(
             title: 'Fill the screen when locked',
-            body: 'Your pebble jumps up until you answer.',
+            body: 'Your pebble stays and jumps until you answer.',
             on: _screen,
             onAllow: _reminders.requestFillScreen,
+          ),
+          const SizedBox(height: 10),
+          _Setting(
+            title: 'Hop over other apps',
+            body: 'Otherwise you get your phone’s plain pop-up.',
+            on: _popUp,
+            onAllow: _reminders.requestPopUp,
           ),
           const SizedBox(height: 22),
           SizedBox(
@@ -123,7 +135,7 @@ class _ReminderSetupState extends State<_ReminderSetup> {
               onPressed: _testing ? null : _test,
               child: Text(
                 _testing
-                    ? 'Coming in 10 seconds. Lock your phone now.'
+                    ? 'Coming in 10 seconds. Leave the app or lock your phone.'
                     : 'Send me a test reminder',
                 textAlign: TextAlign.center,
               ),
