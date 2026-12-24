@@ -23,7 +23,9 @@ MAKE IT YOURS
 
 KNOW WHAT'S NEXT
 • Today gathers the todos that matter now, from every task.
-• Add due dates and reminders.
+• Give each task a deadline and an urgency. The most pressing come first.
+• Not sure when to do it? Pebbly picks days and times for you, and you can change any of them.
+• Reminders that ring until you answer. Mark the todo done or snooze it for 10 minutes.
 • Todos that slipped wait at the top, ready to be rescued.
 
 SEE HOW FAR YOU'VE COME
@@ -48,4 +50,5 @@ What will you finish first?
 | Data collected or shared | None |
 | Target age | 13 and over |
 | Privacy policy | The public web address of `assets/privacy_policy.md` |
+| Full-screen intent permission | Not an alarm or calling app. Used to show a reminder the user set, with Done and Snooze buttons. The app asks first and still sends a normal notification if refused |
 | Contact email | Yours. It is shown publicly |

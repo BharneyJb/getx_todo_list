@@ -8,6 +8,7 @@ import '../core/material.dart';
 import '../core/theme.dart';
 import '../data/task.dart';
 import '../widgets/stone_stack.dart';
+import '../widgets/urgency_badge.dart';
 import 'task_page.dart';
 
 /// Every task, each shown as the stack of stones its todos are building.
@@ -25,10 +26,8 @@ class TasksPage extends StatelessWidget {
       child: SafeArea(
         bottom: false,
         child: Obx(() {
-          final tasks = [
-            ...controller.tasks.where((task) => !task.finished),
-            ...controller.tasks.where((task) => task.finished),
-          ];
+          final tasks = [...controller.tasks]
+            ..sort(Task.mostPressingFirst(controller.today));
           return CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
@@ -43,7 +42,7 @@ class TasksPage extends StatelessWidget {
                         tasks.isEmpty
                             ? 'A task is something bigger you want to finish. '
                                   'Each todo you do adds a stone to its stack.'
-                            : 'Each todo you do adds a stone.',
+                            : 'The most pressing come first.',
                         style: context.text.bodyLarge!.copyWith(
                           color: context.colors.muted,
                         ),
@@ -57,7 +56,7 @@ class TasksPage extends StatelessWidget {
                 sliver: SliverGrid(
                   gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 240,
-                    mainAxisExtent: 158 + 92 * scale,
+                    mainAxisExtent: 150 + 122 * scale,
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
                   ),
@@ -83,6 +82,7 @@ class TaskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Color(task.color);
+    final badge = UrgencyBadge.of(task, Get.find<TaskController>().today);
     final status = task.todos.isEmpty
         ? 'No todos yet'
         : task.finished
@@ -121,6 +121,7 @@ class TaskCard extends StatelessWidget {
                   color: context.colors.ink.withValues(alpha: 0.75),
                 ),
               ),
+              if (badge != null) ...[const SizedBox(height: 8), badge],
               const SizedBox(height: 12),
               Expanded(
                 child: StoneStack(

@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 23 December 2026
+Last updated: 24 December 2026
 
 Pebbly does not collect, share or sell any personal data.
 
@@ -14,7 +14,7 @@ If backups are turned on in your phone's settings, Android may include the app's
 
 ## Notifications
 
-If you set a reminder, the app asks to send you notifications. Reminders are scheduled on your phone. You can turn them off at any time in your phone's settings.
+If you set a reminder, the app asks to send you notifications. Reminders are scheduled on your phone. The app may also ask to ring at the exact time and to show a reminder over your lock screen, where the todo's name can be seen. You can turn them off at any time in your phone's settings.
 
 ## Deleting your data
 

@@ -19,6 +19,22 @@ String describeDay(DateTime day, DateTime today) {
   return DateFormat('d MMM yyyy').format(day);
 }
 
+/// How far off a deadline is, like "Due tomorrow" or "2 days late".
+String describeDeadline(DateTime deadline, DateTime today) {
+  final days = DateTime.utc(
+    deadline.year,
+    deadline.month,
+    deadline.day,
+  ).difference(DateTime.utc(today.year, today.month, today.day)).inDays;
+  return switch (days) {
+    < 0 => '${count(-days, 'day')} late',
+    0 => 'Due today',
+    1 => 'Due tomorrow',
+    < 14 => 'Due in $days days',
+    _ => 'Due ${describeDay(deadline, today)}',
+  };
+}
+
 String describeTime(int minutes) =>
     DateFormat.jm().format(DateTime(2000, 1, 1, minutes ~/ 60, minutes % 60));
 

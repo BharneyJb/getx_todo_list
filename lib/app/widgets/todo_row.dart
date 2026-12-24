@@ -1,7 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
-import '../controllers/profile_controller.dart';
 import '../controllers/task_controller.dart';
 import '../core/dates.dart';
 import '../core/icons.dart';
@@ -9,11 +8,11 @@ import '../core/material.dart';
 import '../core/theme.dart';
 import '../data/task.dart';
 import '../data/todo.dart';
-import 'burst.dart';
-import 'finished_dialog.dart';
+import 'complete.dart';
 import 'messages.dart';
 import 'stone_stack.dart';
 import 'todo_sheet.dart';
+import 'urgency_badge.dart';
 
 /// One todo. Tap the stone to complete it, the text to edit it, or swipe to
 /// delete it.
@@ -50,22 +49,12 @@ class _TodoRowState extends State<TodoRow> {
     // Taken now because this row may be gone by the time they are used.
     final navigator = Navigator.of(context);
     await Future<void>.delayed(const Duration(milliseconds: 320));
-    _tasks.toggleTodo(widget.task.id, widget.todo);
-    if (mounted) setState(() => _toggling = false);
-    if (!completing || !navigator.mounted) return;
-
-    final task = _tasks.taskById(widget.task.id);
-    final goal = Get.find<ProfileController>().value.dailyGoal;
-    if (task != null && task.finished) {
-      showBurst(navigator.overlay!);
-      showFinishedDialog(navigator.context, task);
-    } else if (_tasks.doneOn(_tasks.today) == goal) {
-      showBurst(navigator.overlay!);
-      showMessage(
-        navigator.context,
-        'That’s your goal for today. Lovely work.',
-      );
+    if (completing) {
+      completeTodo(navigator, widget.task.id, widget.todo);
+    } else {
+      _tasks.toggleTodo(widget.task.id, widget.todo);
     }
+    if (mounted) setState(() => _toggling = false);
   }
 
   void _delete() {
@@ -188,6 +177,8 @@ class _TodoRowState extends State<TodoRow> {
             Text(describeTime(todo.remindAt!), style: style),
           ],
         ),
+      if (widget.showTask && !todo.done)
+        ?UrgencyBadge.of(widget.task, _tasks.today, onlyPressing: true),
     ];
     if (details.isEmpty) return const [];
     return [

@@ -5,10 +5,12 @@ import '../core/dates.dart';
 import '../core/icons.dart';
 import '../core/material.dart';
 import '../core/theme.dart';
-import '../data/reminders.dart';
+import '../data/task.dart';
 import '../data/todo.dart';
 import 'choice.dart';
+import 'form_sheet.dart';
 import 'messages.dart';
+import 'reminder_setup.dart';
 import 'task_sheet.dart';
 
 /// Adds a todo, or edits [todo] if it is given.
@@ -110,7 +112,12 @@ class _TodoSheetState extends State<_TodoSheet> {
     );
     if (picked == null || !mounted) return;
     setState(() => _remindAt = picked.hour * 60 + picked.minute);
-    final allowed = await Get.find<ReminderService>().requestPermission();
+    await _checkAllowed();
+  }
+
+  /// Takes the reminder off again if the person won't allow notifications.
+  Future<void> _checkAllowed() async {
+    final allowed = await prepareReminders(context);
     if (allowed || !mounted) return;
     setState(() {
       _remindAt = null;
@@ -118,6 +125,17 @@ class _TodoSheetState extends State<_TodoSheet> {
           'Reminders need notifications. Turn them on for this app in your '
           'phone’s settings.';
     });
+  }
+
+  /// Picks a free day and time that suits the task.
+  Future<void> _pickForMe(Task task) async {
+    final todo = widget.todo ?? Todo.create('');
+    final time = _tasks.planner().planTodos(task, [todo]).single.time;
+    setState(() {
+      _due = dayOf(time);
+      _remindAt = time.hour * 60 + time.minute;
+    });
+    await _checkAllowed();
   }
 
   Future<void> _newTask() async {
@@ -132,128 +150,135 @@ class _TodoSheetState extends State<_TodoSheet> {
     final due = _due;
     final custom = due != null && due != today && due != tomorrow;
     final task = _taskId == null ? null : _tasks.taskById(_taskId!);
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        0,
-        20,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  widget.todo == null ? 'New todo' : 'Edit todo',
-                  style: context.text.headlineMedium,
-                ),
+    return FormSheet(
+      fields: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                widget.todo == null ? 'New todo' : 'Edit todo',
+                style: context.text.headlineMedium,
               ),
-              if (widget.todo != null)
-                IconButton(
-                  onPressed: _delete,
-                  tooltip: 'Delete todo',
-                  icon: const Icon(Icons.delete_outline_rounded),
-                ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _title,
-            autofocus: widget.todo == null,
-            minLines: 1,
-            maxLines: 4,
-            maxLength: 200,
-            textCapitalization: TextCapitalization.sentences,
-            textInputAction: TextInputAction.done,
-            onSubmitted: (_) => _save(),
-            onChanged: (_) {
-              if (_error != null) setState(() => _error = null);
-            },
-            decoration: InputDecoration(
-              hintText: 'One small step, like “Email Ada”',
-              counterText: '',
-              errorText: _error,
-              errorMaxLines: 3,
             ),
+            if (widget.todo != null)
+              IconButton(
+                onPressed: _delete,
+                tooltip: 'Delete todo',
+                icon: const Icon(Icons.delete_outline_rounded),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        TextField(
+          controller: _title,
+          autofocus: widget.todo == null,
+          minLines: 1,
+          maxLines: 4,
+          maxLength: 200,
+          textCapitalization: TextCapitalization.sentences,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _save(),
+          onChanged: (_) {
+            if (_error != null) setState(() => _error = null);
+          },
+          decoration: InputDecoration(
+            hintText: 'One small step, like “Email Ada”',
+            counterText: '',
+            errorText: _error,
+            errorMaxLines: 3,
           ),
-          const _Label('Part of which task?'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final option in _tasks.tasks)
-                Choice(
-                  label: option.title,
-                  icon: iconFor(option.icon),
-                  color: Color(option.color),
-                  selected: option.id == task?.id,
-                  onTap: () => setState(() {
-                    _taskId = option.id;
-                    _error = null;
-                  }),
-                ),
+        ),
+        const _Label('Part of which task?'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final option in _tasks.tasks)
               Choice(
-                label: 'New task',
-                icon: Icons.add_rounded,
+                label: option.title,
+                icon: iconFor(option.icon),
+                color: Color(option.color),
+                selected: option.id == task?.id,
+                onTap: () => setState(() {
+                  _taskId = option.id;
+                  _error = null;
+                }),
+              ),
+            Choice(
+              label: 'New task',
+              icon: Icons.add_rounded,
+              selected: false,
+              onTap: _newTask,
+            ),
+          ],
+        ),
+        const _Label('When?'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            Choice(
+              label: 'Anytime',
+              selected: due == null,
+              onTap: () => _setDue(null),
+            ),
+            Choice(
+              label: 'Today',
+              selected: due == today,
+              onTap: () => _setDue(today),
+            ),
+            Choice(
+              label: 'Tomorrow',
+              selected: due == tomorrow,
+              onTap: () => _setDue(tomorrow),
+            ),
+            if (task != null)
+              Choice(
+                label: 'Pick for me',
+                icon: Icons.shuffle_rounded,
                 selected: false,
-                onTap: _newTask,
+                onTap: () => _pickForMe(task),
               ),
-            ],
-          ),
-          const _Label('When?'),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
+            Choice(
+              label: custom ? describeDay(due, today) : 'Pick a day',
+              icon: Icons.calendar_today_rounded,
+              selected: custom,
+              onTap: _pickDate,
+            ),
+            if (due != null)
               Choice(
-                label: 'Anytime',
-                selected: due == null,
-                onTap: () => _setDue(null),
+                label: _remindAt == null
+                    ? 'Remind me'
+                    : 'Remind me at ${describeTime(_remindAt!)}',
+                icon: Icons.notifications_rounded,
+                selected: _remindAt != null,
+                onTap: _pickTime,
               ),
-              Choice(
-                label: 'Today',
-                selected: due == today,
-                onTap: () => _setDue(today),
+            if (_remindAt != null)
+              IconButton(
+                onPressed: () => setState(() => _remindAt = null),
+                tooltip: 'Remove reminder',
+                icon: const Icon(Icons.close_rounded),
               ),
-              Choice(
-                label: 'Tomorrow',
-                selected: due == tomorrow,
-                onTap: () => _setDue(tomorrow),
+          ],
+        ),
+        if (due != null &&
+            task?.deadline != null &&
+            due.isAfter(task!.deadline!))
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              'That’s after the task’s deadline, '
+              '${describeDay(task.deadline!, today)}.',
+              style: context.text.bodyMedium!.copyWith(
+                color: Theme.of(context).colorScheme.error,
               ),
-              Choice(
-                label: custom ? describeDay(due, today) : 'Pick a day',
-                icon: Icons.calendar_today_rounded,
-                selected: custom,
-                onTap: _pickDate,
-              ),
-              if (due != null)
-                Choice(
-                  label: _remindAt == null
-                      ? 'Remind me'
-                      : 'Remind me at ${describeTime(_remindAt!)}',
-                  icon: Icons.notifications_rounded,
-                  selected: _remindAt != null,
-                  onTap: _pickTime,
-                ),
-              if (_remindAt != null)
-                IconButton(
-                  onPressed: () => setState(() => _remindAt = null),
-                  tooltip: 'Remove reminder',
-                  icon: const Icon(Icons.close_rounded),
-                ),
-            ],
-          ),
-          const SizedBox(height: 28),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: _save,
-              child: Text(widget.todo == null ? 'Add todo' : 'Save todo'),
             ),
           ),
-        ],
+      ],
+      button: FilledButton(
+        onPressed: _save,
+        child: Text(widget.todo == null ? 'Add todo' : 'Save todo'),
       ),
     );
   }
