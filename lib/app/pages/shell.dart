@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:get/get.dart';
 
 import '../controllers/task_controller.dart';
 import '../core/material.dart';
 import '../core/theme.dart';
+import '../data/reminders.dart';
+import '../widgets/complete.dart';
 import '../widgets/task_sheet.dart';
 import '../widgets/todo_sheet.dart';
+import 'reminder_page.dart';
 import 'task_page.dart';
 import 'tasks_page.dart';
 import 'today_page.dart';
@@ -19,15 +24,105 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> {
+  final _tasks = Get.find<TaskController>();
+  final _reminders = Get.find<ReminderService>();
+  late final List<Worker> _workers;
+  late final AppLifecycleListener _lifecycle;
+  Timer? _nextReminder;
+
+  /// The reminder on screen, so that it isn't opened twice.
+  int? _showing;
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _workers = [
+      ever(_reminders.events, _answer),
+      ever(_tasks.tasks, (_) => _waitForNext()),
+    ];
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        // Someone may have just changed what the app is allowed to do.
+        _tasks.syncReminders();
+        _waitForNext();
+      },
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _answer(_reminders.events.value);
+      _waitForNext();
+    });
+  }
+
+  @override
+  void dispose() {
+    for (final worker in _workers) {
+      worker.dispose();
+    }
+    _lifecycle.dispose();
+    _nextReminder?.cancel();
+    super.dispose();
+  }
+
+  /// Opens the reminder screen on time if the app is in use, when Android
+  /// would only show a small notification.
+  void _waitForNext() {
+    _nextReminder?.cancel();
+    final next = _reminders.supported ? _tasks.nextReminder : null;
+    if (next == null) return;
+    final wait = next.todo.reminderTime!.difference(_tasks.now());
+    // Timers can't run for months, and coming back to the app resets this.
+    if (wait > const Duration(days: 1)) return;
+    _nextReminder = Timer(wait, () {
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state == AppLifecycleState.resumed && _tasks.rings(next.task)) {
+        _show(next.todo.id);
+      }
+      _waitForNext();
+    });
+  }
+
+  void _answer(ReminderEvent? event) {
+    if (event == null || !mounted) return;
+    _reminders.events.value = null;
+    if (event.todoId == ReminderService.testId) {
+      if (event.action == ReminderAction.open) _show(event.todoId);
+      return;
+    }
+    final item = _tasks.itemById(event.todoId);
+    if (item == null || item.todo.done) return;
+    // Answered from the notification while the reminder was also on screen.
+    if (_showing == event.todoId && event.action != ReminderAction.open) {
+      Get.back<void>();
+    }
+    final navigator = Navigator.of(context);
+    switch (event.action) {
+      case ReminderAction.open:
+        _show(event.todoId);
+      case ReminderAction.done:
+        completeTodo(navigator, item.task.id, item.todo);
+      case ReminderAction.snooze:
+        snoozeTodo(navigator, item);
+    }
+  }
+
+  Future<void> _show(int todoId) async {
+    if (_showing == todoId) return;
+    _showing = todoId;
+    await Get.to<void>(
+      () => ReminderPage(todoId: todoId),
+      transition: Transition.fadeIn,
+      preventDuplicates: false,
+    );
+    if (_showing == todoId) _showing = null;
+  }
 
   void _open(int tab) {
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     setState(() => _tab = tab);
   }
 
-  void _addTodo() =>
-      showTodoSheet(context, due: Get.find<TaskController>().today);
+  void _addTodo() => showTodoSheet(context, due: _tasks.today);
 
   Future<void> _addTask() async {
     final id = await showTaskSheet(context);

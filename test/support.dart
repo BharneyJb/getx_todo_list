@@ -23,22 +23,37 @@ class FakeStorage extends StorageService {
   void write(String key, dynamic value) => values[key] = value;
 }
 
-/// Records which todos have a reminder waiting.
+/// Records which todos have a reminder waiting, and whether it will ring.
 class FakeReminders extends ReminderService {
-  final scheduled = <int>{};
+  final scheduled = <int, bool>{};
   bool allowed = true;
+
+  /// Whether the permissions Android leaves to settings have been given.
+  bool fullAccess = true;
+
+  @override
+  bool get supported => true;
 
   @override
   Future<bool> requestPermission() async => allowed;
 
   @override
-  Future<void> update(Todo todo, Task task) async {
+  Future<bool> canBeExact() async => fullAccess;
+
+  @override
+  Future<bool> canFillScreen() async => fullAccess;
+
+  @override
+  Future<void> leaveLockScreen() async {}
+
+  @override
+  Future<void> update(Todo todo, Task task, {required bool ring}) async {
     scheduled.remove(todo.id);
-    if (!todo.done && todo.reminderTime != null) scheduled.add(todo.id);
+    if (!todo.done && todo.reminderTime != null) scheduled[todo.id] = ring;
   }
 
   @override
-  Future<void> cancel(Todo todo) async => scheduled.remove(todo.id);
+  Future<void> cancel(int id) async => scheduled.remove(id);
 
   @override
   Future<void> cancelAll() async => scheduled.clear();

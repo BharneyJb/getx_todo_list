@@ -12,6 +12,7 @@ import '../widgets/buddy_editor.dart';
 import '../widgets/choice.dart';
 import '../widgets/messages.dart';
 import '../widgets/pebble.dart';
+import '../widgets/reminder_setup.dart';
 import 'privacy_page.dart';
 
 /// Someone's progress, and everything they can make their own.
@@ -139,6 +140,19 @@ class YouPage extends StatelessWidget {
                             ),
                           ),
                         ],
+                      ),
+                    ],
+                  ),
+                ),
+                const _Heading('Reminders'),
+                _Panel(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      const ReminderStylePicker(),
+                      _Link(
+                        'Make them hard to miss',
+                        () => showReminderSetup(context),
                       ),
                     ],
                   ),

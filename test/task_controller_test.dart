@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:getx_todo_list/app/controllers/profile_controller.dart';
 import 'package:getx_todo_list/app/controllers/task_controller.dart';
 import 'package:getx_todo_list/app/core/dates.dart';
 import 'package:getx_todo_list/app/core/icons.dart';
 import 'package:getx_todo_list/app/core/material.dart';
+import 'package:getx_todo_list/app/data/profile.dart';
 import 'package:getx_todo_list/app/data/storage.dart';
 import 'package:getx_todo_list/app/data/task.dart';
 import 'package:getx_todo_list/app/data/todo.dart';
@@ -134,19 +136,139 @@ void main() {
     final task = newTask();
     final todo = Todo.create('Call Mum', due: testToday, remindAt: 18 * 60);
     tasks.addTodo(task.id, todo);
-    expect(reminders.scheduled, {todo.id});
+    expect(reminders.scheduled.keys, [todo.id]);
 
     tasks.toggleTodo(task.id, todo);
     expect(reminders.scheduled, isEmpty);
     tasks.toggleTodo(task.id, fresh(task).todos.single);
-    expect(reminders.scheduled, {todo.id});
+    expect(reminders.scheduled.keys, [todo.id]);
 
     final undo = tasks.deleteTask(task.id);
     expect(reminders.scheduled, isEmpty);
     undo();
-    expect(reminders.scheduled, {todo.id});
+    expect(reminders.scheduled.keys, [todo.id]);
 
     tasks.eraseEverything();
+    expect(reminders.scheduled, isEmpty);
+  });
+
+  test('which reminders ring follows the chosen style', () {
+    final calm = newTask();
+    final urgent = tasks.addTask(
+      title: 'Tax return',
+      icon: 1,
+      color: 0xFFFF6B4A,
+      deadline: addDays(testToday, 1),
+    );
+    final a = Todo.create('A', due: testToday, remindAt: 900);
+    final b = Todo.create('B', due: testToday, remindAt: 900);
+    tasks.addTodo(calm.id, a);
+    tasks.addTodo(urgent.id, b);
+    final profile = Get.find<ProfileController>();
+    for (final (style, rings) in [
+      (ReminderStyle.ringAlways, (true, true)),
+      (ReminderStyle.ringUrgent, (false, true)),
+      (ReminderStyle.chime, (false, false)),
+    ]) {
+      profile.save(Profile(reminderStyle: style));
+      tasks.syncReminders();
+      expect(
+        (reminders.scheduled[a.id], reminders.scheduled[b.id]),
+        rings,
+        reason: style.name,
+      );
+    }
+  });
+
+  test('snoozing past midnight moves the todo to the next day', () {
+    tasks = launch(
+      storage,
+      reminders: reminders,
+      now: DateTime(2026, 12, 23, 23, 55),
+    );
+    final task = newTask();
+    final todo = Todo.create('Sleep', due: testToday, remindAt: 1435);
+    tasks.addTodo(task.id, todo);
+    expect(
+      tasks.snooze(tasks.itemById(todo.id)!),
+      DateTime(2026, 12, 24, 0, 5),
+    );
+    expect(reminders.scheduled.keys, [todo.id]);
+  });
+
+  test('syncing leaves a reminder that is ringing alone', () {
+    final task = newTask();
+    // Due a minute ago, so its notification is on screen.
+    tasks.addTodo(
+      task.id,
+      Todo.create('Call Mum', due: testToday, remindAt: 599),
+    );
+    reminders.scheduled.clear();
+    tasks.syncReminders();
+    expect(reminders.scheduled, isEmpty);
+  });
+
+  group('urgency', () {
+    Task due(int? days, [TaskPriority priority = TaskPriority.normal]) => Task(
+      id: newId(),
+      title: '$days ${priority.name}',
+      icon: 1,
+      color: 0,
+      deadline: days == null ? null : addDays(testToday, days),
+      priority: priority,
+    );
+
+    test('comes from the deadline and the priority', () {
+      expect(due(-1).urgencyOn(testToday), Urgency.late);
+      expect(due(2).urgencyOn(testToday), Urgency.urgent);
+      expect(due(7).urgencyOn(testToday), Urgency.soon);
+      expect(due(8).urgencyOn(testToday), Urgency.calm);
+      expect(
+        due(null, TaskPriority.urgent).urgencyOn(testToday),
+        Urgency.urgent,
+      );
+      final finished = due(-1).withTodos([Todo.create('A').completed(testNow)]);
+      expect(finished.urgencyOn(testToday), Urgency.finished);
+    });
+
+    test('puts the most pressing task first', () {
+      final late = due(-1), tomorrow = due(1), soon = due(5);
+      final urgent = due(20, TaskPriority.urgent);
+      final calm = due(null), relaxed = due(null, TaskPriority.relaxed);
+      expect(
+        [relaxed, soon, calm, urgent, tomorrow, late]
+          ..sort(Task.mostPressingFirst(testToday)),
+        [late, tomorrow, urgent, soon, calm, relaxed],
+      );
+    });
+
+    test('deadlines are saved', () {
+      final task = tasks.addTask(
+        title: 'Tax return',
+        icon: 1,
+        color: 0xFFFF6B4A,
+        deadline: addDays(testToday, 3),
+        priority: TaskPriority.urgent,
+      );
+      expect(launch(storage).tasks.single, task);
+    });
+  });
+
+  test('applying a plan sets reminders, and undo removes them', () {
+    final task = newTask();
+    final todos = [Todo.create('A'), Todo.create('B')];
+    for (final todo in todos) {
+      tasks.addTodo(task.id, todo);
+    }
+    expect(tasks.unplannedCount, 2);
+    final undo = tasks.applyPlan(tasks.planner().plan(tasks.tasks));
+    expect(tasks.unplannedCount, 0);
+    expect(reminders.scheduled, hasLength(2));
+    // A todo done in the meantime stays done.
+    tasks.toggleTodo(task.id, fresh(task).todos.first);
+    undo();
+    expect(fresh(task).todos.first.done, isTrue);
+    expect(fresh(task).todos.last, todos.last);
     expect(reminders.scheduled, isEmpty);
   });
 

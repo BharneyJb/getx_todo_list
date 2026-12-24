@@ -52,6 +52,13 @@ class Todo extends Equatable {
   }) =>
       Todo(id: id, title: title, due: due, remindAt: remindAt, doneAt: doneAt);
 
+  /// The same todo, to be reminded of at [time].
+  Todo plannedFor(DateTime time) => edited(
+    title: title,
+    due: dayOf(time),
+    remindAt: time.hour * 60 + time.minute,
+  );
+
   factory Todo.fromJson(Map<String, dynamic> json) {
     final due = json['due'];
     final doneAt = json['doneAt'];
