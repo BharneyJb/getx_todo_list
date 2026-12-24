@@ -1,11 +1,11 @@
 {
-    "name": "getx_todo_list",
-    "short_name": "getx_todo_list",
+    "name": "Pebbly",
+    "short_name": "Pebbly",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#FFB627",
+    "theme_color": "#FFB627",
+    "description": "Finish big things one small step at a time.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
