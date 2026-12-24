@@ -7,6 +7,8 @@ Finish big things one small step at a time. Pebbly is a Flutter app for Android 
 - A **task** is something bigger you want to finish, like "Move house".
 - A **todo** is one small step towards a task, like "Book a van".
 
+A task can have a deadline and an urgency, and the most pressing tasks come first. **Plan it for me** picks days and times for todos that don't have one. Reminders ring with a full-screen page until you answer them, or chime once if you prefer.
+
 Each todo you do sets a stone on its task's stack. When the stack is full, the task is finished.
 
 | Screen | What it's for |
@@ -29,10 +31,11 @@ To build a version people can try in a browser, run `tool/build_demo.sh`. It ope
 
 ## How it's organised
 
-- `lib/app/data`: what gets saved, plus storage and reminders
+- `lib/app/data`: what gets saved, plus storage, reminders and the planner
 - `lib/app/controllers`: the rules for tasks, todos, streaks and the profile
 - `lib/app/pages` and `lib/app/widgets`: the screens and what they're made of
 - `tool/render_brand.dart`: draws the icon, splash and notification images
+- `tool/make_sounds.py`: makes the two reminder sounds
 
 ## Release it
 
@@ -55,7 +58,7 @@ To build a version people can try in a browser, run `tool/build_demo.sh`. It ope
 
 4. **Publish the privacy policy** in `assets/privacy_policy.md` at a public web address.
 
-5. **Upload to Play Console** using the text and images in `store/`.
+5. **Upload to Play Console** using the text and images in `store/`. Fill in the full-screen intent declaration too, as explained in `store/listing.md`.
 
 The app ID, `com.bharneyjb.pebbly`, can't change after the first upload.
 

@@ -6,12 +6,15 @@ import '../core/icons.dart';
 import '../core/material.dart';
 import '../core/theme.dart';
 import '../data/task.dart';
+import '../data/planner.dart';
 import '../data/todo.dart';
 import '../widgets/hero_header.dart';
 import '../widgets/messages.dart';
+import '../widgets/plan_sheet.dart';
 import '../widgets/stone_stack.dart';
 import '../widgets/task_sheet.dart';
 import '../widgets/todo_row.dart';
+import '../widgets/urgency_badge.dart';
 
 /// One task and the todos that will finish it.
 class TaskPage extends StatefulWidget {
@@ -66,6 +69,9 @@ class _TaskPageState extends State<TaskPage> {
         if (task == null) return const SizedBox.shrink();
         final open = task.todos.where((todo) => !todo.done);
         final done = task.todos.where((todo) => todo.done);
+        final unplanned = task.todos.where(
+          (todo) => Planner.needsPlan(todo, _tasks.today),
+        );
         return Column(
           children: [
             Expanded(
@@ -97,6 +103,16 @@ class _TaskPageState extends State<TaskPage> {
                                 key: ValueKey((todo.id, todo.done)),
                                 task: task,
                                 todo: todo,
+                              ),
+                            if (unplanned.isNotEmpty)
+                              TextButton.icon(
+                                onPressed: () =>
+                                    showPlanSheet(context, taskId: task.id),
+                                icon: const Icon(Icons.shuffle_rounded),
+                                label: Text(
+                                  'Pick times for '
+                                  '${count(unplanned.length, 'todo')}',
+                                ),
                               ),
                             if (done.isNotEmpty)
                               Padding(
@@ -130,6 +146,7 @@ class _TaskPageState extends State<TaskPage> {
   Widget _header(BuildContext context, Task task) {
     final color = Color(task.color);
     final ink = onColor(color);
+    final badge = UrgencyBadge.of(task, _tasks.today);
     return HeroHeader(
       color: color,
       child: Column(
@@ -185,6 +202,7 @@ class _TaskPageState extends State<TaskPage> {
                           : '${count(task.leftCount, 'todo')} to go',
                       style: context.text.bodyLarge!.copyWith(color: ink),
                     ),
+                    if (badge != null) ...[const SizedBox(height: 10), badge],
                   ],
                 ),
               ),

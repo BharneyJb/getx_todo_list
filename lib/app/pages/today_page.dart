@@ -7,8 +7,10 @@ import '../core/dates.dart';
 import '../core/material.dart';
 import '../core/theme.dart';
 import '../data/profile.dart';
+import '../data/task.dart';
 import '../widgets/hero_header.dart';
 import '../widgets/pebble.dart';
+import '../widgets/plan_sheet.dart';
 import '../widgets/todo_row.dart';
 import '../widgets/todo_sheet.dart';
 
@@ -47,6 +49,8 @@ class TodayPage extends StatelessWidget {
                         hasTasks: tasks.tasks.isNotEmpty,
                         onNewTask: onNewTask,
                       ),
+                    if (tasks.unplannedCount > 0)
+                      _PlanCard(waiting: tasks.unplannedCount),
                     for (final (title, items) in sections) ...[
                       Padding(
                         padding: const EdgeInsets.fromLTRB(6, 20, 6, 10),
@@ -174,6 +178,15 @@ class _Header extends StatelessWidget {
     final due = tasks.dueToday.length;
     if (met) return 'You hit your goal. Anything else is a bonus.';
     if (sleepy) return 'It’s late. This can wait for tomorrow.';
+    final pressing = tasks.tasks.where((task) {
+      final urgency = task.urgencyOn(tasks.today);
+      return task.deadline != null && urgency.index >= Urgency.urgent.index;
+    }).toList()..sort(Task.mostPressingFirst(tasks.today));
+    if (pressing.isNotEmpty) {
+      final task = pressing.first;
+      final due = describeDeadline(task.deadline!, tasks.today);
+      return '${task.title} is ${due.toLowerCase()}.';
+    }
     if (late > 0) return '${count(late, 'todo')} slipped. Pick one to rescue.';
     if (due > 0) return '${count(due, 'todo')} for today. Start small.';
     if (tasks.anytime.isNotEmpty) return 'Nothing due today. Pick any stone.';
@@ -199,6 +212,49 @@ class _GoalStone extends CustomPainter {
   @override
   bool shouldRepaint(_GoalStone old) =>
       old.color != color || old.filled != filled;
+}
+
+/// Offers to find times for todos that have none.
+class _PlanCard extends StatelessWidget {
+  final int waiting;
+  const _PlanCard({required this.waiting});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 14),
+    child: Material(
+      color: context.soften(context.colors.accent),
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => showPlanSheet(context),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Plan it for me', style: context.text.titleMedium),
+                    const SizedBox(height: 2),
+                    Text(
+                      waiting == 1
+                          ? '1 todo needs a time. I’ll pick one.'
+                          : '$waiting todos need a time. I’ll pick them.',
+                      style: context.text.bodyMedium,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              const Icon(Icons.shuffle_rounded),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 class _Empty extends StatelessWidget {
