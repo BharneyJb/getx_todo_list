@@ -224,8 +224,8 @@ class ReminderStylePicker extends StatelessWidget {
               ),
               (
                 ReminderStyle.ringUrgent,
-                'Ring for urgent tasks',
-                'The rest chime once',
+                'Ring for high priority',
+                'And tasks due in two days. The rest chime once',
               ),
               (ReminderStyle.chime, 'Chime once', 'Never ring'),
             ])

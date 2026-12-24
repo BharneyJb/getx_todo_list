@@ -5,12 +5,14 @@ import '../core/dates.dart';
 import '../core/icons.dart';
 import '../core/material.dart';
 import '../core/theme.dart';
+import '../data/repeat.dart';
 import '../data/task.dart';
 import '../data/todo.dart';
 import 'choice.dart';
 import 'form_sheet.dart';
 import 'messages.dart';
 import 'reminder_setup.dart';
+import 'repeat_picker.dart';
 import 'task_sheet.dart';
 
 /// Adds a todo, or edits [todo] if it is given.
@@ -41,7 +43,8 @@ class _TodoSheetState extends State<_TodoSheet> {
   late final _title = TextEditingController(text: widget.todo?.title);
   late int? _taskId = widget.taskId ?? _tasks.tasks.firstOrNull?.id;
   late DateTime? _due = widget.todo == null ? widget.due : widget.todo!.due;
-  late int? _remindAt = widget.todo?.remindAt;
+  late List<int> _times = widget.todo?.times ?? const [];
+  late Repeat? _repeat = widget.todo?.repeat;
   String? _error;
 
   @override
@@ -62,14 +65,16 @@ class _TodoSheetState extends State<_TodoSheet> {
       return;
     }
     final old = widget.todo;
+    // The first day has to be one that the todo repeats on.
+    final due = _repeat?.from(_due!) ?? _due;
     final saved = old == null
         ? _tasks.addTodo(
             taskId,
-            Todo.create(title, due: _due, remindAt: _remindAt),
+            Todo.create(title, due: due, times: _times, repeat: _repeat),
           )
         : _tasks.editTodo(
             taskId,
-            old.edited(title: title, due: _due, remindAt: _remindAt),
+            old.edited(title: title, due: due, times: _times, repeat: _repeat),
           );
     if (saved) {
       Navigator.pop(context);
@@ -88,7 +93,18 @@ class _TodoSheetState extends State<_TodoSheet> {
 
   void _setDue(DateTime? day) => setState(() {
     _due = day;
-    if (day == null) _remindAt = null;
+    if (day == null) {
+      _times = const [];
+      _repeat = null;
+      return;
+    }
+    // Follows the day, unless several days were chosen.
+    final repeat = _repeat;
+    if (repeat?.unit == RepeatUnit.month) {
+      _repeat = Repeat.monthly(day.day, every: repeat!.every);
+    } else if (repeat?.weekdays.length == 1) {
+      _repeat = Repeat.weekly([day.weekday], every: repeat!.every);
+    }
   });
 
   Future<void> _pickDate() async {
@@ -103,15 +119,25 @@ class _TodoSheetState extends State<_TodoSheet> {
     if (picked != null) _setDue(picked);
   }
 
-  Future<void> _pickTime() async {
-    final now = _remindAt ?? 9 * 60;
+  /// Picks a time to be reminded at, instead of [old] if it is given.
+  Future<void> _pickTime([int? old]) async {
+    // Another reminder is most likely wanted a few hours after the last.
+    final now =
+        old ?? (_times.isEmpty ? 9 * 60 : (_times.last + 180).clamp(0, 1439));
     final picked = await showTimePicker(
       context: context,
       initialTime: TimeOfDay(hour: now ~/ 60, minute: now % 60),
       helpText: 'Remind me at',
     );
     if (picked == null || !mounted) return;
-    setState(() => _remindAt = picked.hour * 60 + picked.minute);
+    final minutes = picked.hour * 60 + picked.minute;
+    setState(
+      () => _times = {
+        for (final time in _times)
+          if (time != old) time,
+        minutes,
+      }.toList()..sort(),
+    );
     await _checkAllowed();
   }
 
@@ -120,7 +146,7 @@ class _TodoSheetState extends State<_TodoSheet> {
     final allowed = await prepareReminders(context);
     if (allowed || !mounted) return;
     setState(() {
-      _remindAt = null;
+      _times = const [];
       _error =
           'Reminders need notifications. Turn them on for this app in your '
           'phone’s settings.';
@@ -133,7 +159,7 @@ class _TodoSheetState extends State<_TodoSheet> {
     final time = _tasks.planner().planTodos(task, [todo]).single.time;
     setState(() {
       _due = dayOf(time);
-      _remindAt = time.hour * 60 + time.minute;
+      _times = [time.hour * 60 + time.minute];
     });
     await _checkAllowed();
   }
@@ -245,22 +271,58 @@ class _TodoSheetState extends State<_TodoSheet> {
               selected: custom,
               onTap: _pickDate,
             ),
-            if (due != null)
-              Choice(
-                label: _remindAt == null
-                    ? 'Remind me'
-                    : 'Remind me at ${describeTime(_remindAt!)}',
-                icon: Icons.notifications_rounded,
-                selected: _remindAt != null,
-                onTap: _pickTime,
-              ),
-            if (_remindAt != null)
-              IconButton(
-                onPressed: () => setState(() => _remindAt = null),
-                tooltip: 'Remove reminder',
-                icon: const Icon(Icons.close_rounded),
-              ),
           ],
+        ),
+        if (due != null) ...[
+          const _Label('Reminders'),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final time in _times)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Flexible(
+                      child: Choice(
+                        label: describeTime(time),
+                        icon: Icons.notifications_rounded,
+                        selected: true,
+                        onTap: () => _pickTime(time),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => setState(
+                        () => _times = [
+                          for (final other in _times)
+                            if (other != time) other,
+                        ],
+                      ),
+                      tooltip: 'Remove the ${describeTime(time)} reminder',
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
+              if (_times.length < 6)
+                Choice(
+                  label: _times.isEmpty ? 'Remind me' : 'Add another time',
+                  icon: _times.isEmpty
+                      ? Icons.notifications_rounded
+                      : Icons.add_rounded,
+                  selected: false,
+                  onTap: _pickTime,
+                ),
+            ],
+          ),
+        ],
+        const _Label('Repeat'),
+        RepeatPicker(
+          repeat: _repeat,
+          day: due ?? today,
+          onChanged: (repeat) => setState(() {
+            _repeat = repeat;
+            if (repeat != null) _due ??= today;
+          }),
         ),
         if (due != null &&
             task?.deadline != null &&

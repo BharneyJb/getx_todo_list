@@ -5,7 +5,9 @@ import 'package:getx_todo_list/app/controllers/task_controller.dart';
 import 'package:getx_todo_list/app/core/dates.dart';
 import 'package:getx_todo_list/app/core/icons.dart';
 import 'package:getx_todo_list/app/core/material.dart';
+import 'package:getx_todo_list/app/data/category.dart';
 import 'package:getx_todo_list/app/data/profile.dart';
+import 'package:getx_todo_list/app/data/repeat.dart';
 import 'package:getx_todo_list/app/data/storage.dart';
 import 'package:getx_todo_list/app/data/task.dart';
 import 'package:getx_todo_list/app/data/todo.dart';
@@ -84,7 +86,8 @@ void main() {
       final edited = todo.edited(
         title: 'Run 5k',
         due: testToday,
-        remindAt: null,
+        times: const [],
+        repeat: null,
       );
       expect(tasks.editTodo(to.id, edited), isTrue);
       expect(fresh(from).todos, isEmpty);
@@ -203,9 +206,9 @@ void main() {
       task.id,
       Todo.create('Call Mum', due: testToday, remindAt: 599),
     );
-    reminders.scheduled.clear();
+    reminders.cancelled.clear();
     tasks.syncReminders();
-    expect(reminders.scheduled, isEmpty);
+    expect(reminders.cancelled, isEmpty);
   });
 
   group('urgency', () {
@@ -270,6 +273,89 @@ void main() {
     expect(fresh(task).todos.first.done, isTrue);
     expect(fresh(task).todos.last, todos.last);
     expect(reminders.scheduled, isEmpty);
+  });
+
+  group('a repeating todo', () {
+    late Task task;
+    late Todo todo;
+    Todo now() => tasks.itemById(todo.id)!.todo;
+
+    setUp(() {
+      task = newTask('Get fit');
+      todo = Todo.create(
+        'Walk',
+        due: testToday,
+        times: [540, 1080],
+        repeat: const Repeat.daily(),
+      );
+      tasks.addTodo(task.id, todo);
+    });
+
+    test('moves on when done, and back when undone', () {
+      tasks.toggleTodo(task.id, todo);
+      expect(now().done, isFalse);
+      expect(now().due, addDays(testToday, 1));
+      expect(now().settledOn(testToday), isTrue);
+      expect(now().settledOn(addDays(testToday, 1)), isFalse);
+      expect(tasks.doneToday.single.todo.id, todo.id);
+      expect(tasks.upcoming, isEmpty);
+      expect(tasks.streak, 1);
+      expect(fresh(task).finished, isFalse);
+      expect(fresh(task).restingOn(testToday), isTrue);
+      expect(launch(storage).tasks.single.todos.single, now());
+
+      tasks = launch(storage, reminders: reminders);
+      tasks.toggleTodo(task.id, now());
+      expect(now(), todo);
+      expect(tasks.totalDone, 0);
+    });
+
+    test('counts from today when done late', () {
+      tasks.moveTo(tasks.itemById(todo.id)!, addDays(testToday, -4));
+      expect(tasks.overdue, hasLength(1));
+      tasks.toggleTodo(task.id, now());
+      expect(now().due, addDays(testToday, 1));
+    });
+
+    test('is still to do after being moved to tomorrow', () {
+      tasks.moveTo(tasks.itemById(todo.id)!, addDays(testToday, 1));
+      expect(now().settledOn(testToday), isFalse);
+      expect(tasks.upcoming, hasLength(1));
+    });
+
+    test('keeps its times when snoozed', () {
+      final until = tasks.snooze(tasks.itemById(todo.id)!, minutes: 60);
+      expect(until, DateTime(2026, 12, 23, 11));
+      expect(now().times, todo.times);
+      expect(now().due, testToday);
+      final alarms = reminders.alarms[todo.id]!;
+      expect(alarms.first.time, until);
+      expect(alarms.first.ask, isFalse);
+    });
+  });
+
+  test('categories add up to everything that was done', () {
+    final fit = tasks.addTask(
+      title: 'Get fit',
+      icon: 6,
+      color: 0,
+      category: TaskCategory.fitness,
+    );
+    final other = newTask();
+    for (final (task, title) in [(fit, 'A'), (fit, 'B'), (other, 'C')]) {
+      final todo = Todo.create(title);
+      tasks.addTodo(task.id, todo);
+      tasks.toggleTodo(task.id, todo);
+    }
+    expect(tasks.categoriesBetween(testToday, testToday), {
+      TaskCategory.fitness: 2,
+      null: 1,
+    });
+    expect(
+      tasks.categoriesBetween(addDays(testToday, -7), addDays(testToday, -1)),
+      isEmpty,
+    );
+    expect(launch(storage).tasks.first.category, TaskCategory.fitness);
   });
 
   group('progress', () {

@@ -41,14 +41,18 @@ class ReminderTest {
     private val context: Application = RuntimeEnvironment.getApplication()
     private val notifications = context.getSystemService(NotificationManager::class.java)
     private val alarms = shadowOf(context.getSystemService(AlarmManager::class.java))
-    private val reminder = Reminder(
-        id = 7,
+    private val alarm = Alarm(
+        time = System.currentTimeMillis(),
         title = "Record a demo video",
         body = "A step towards Launch my portfolio",
-        time = System.currentTimeMillis() + 60_000,
+    )
+    private val reminder = Reminder(
+        id = 7,
         color = 0xFF3056F5.toInt(),
         ring = true,
+        alarms = listOf(alarm),
     )
+    private val hour = 60 * 60 * 1000L
 
     @Before
     fun setUp() {
@@ -114,12 +118,12 @@ class ReminderTest {
     @Test
     fun `sets an alarm, and again after a restart`() {
         Reminders.schedule(context, reminder)
-        assertEquals(reminder.time, alarms.scheduledAlarms.single().triggerAtMs)
+        assertEquals(alarm.time, alarms.scheduledAlarms.single().triggerAtMs)
         assertEquals(listOf(reminder), Reminders.all(context))
 
         alarms.scheduledAlarms.clear()
         ReminderReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
-        assertEquals(reminder.time, alarms.scheduledAlarms.single().triggerAtMs)
+        assertEquals(alarm.time, alarms.scheduledAlarms.single().triggerAtMs)
 
         Reminders.cancel(context, reminder.id)
         assertTrue(alarms.scheduledAlarms.isEmpty())
@@ -130,7 +134,7 @@ class ReminderTest {
     fun `pops up over other apps, in place of the standard pop-up`() {
         deliver()
         assertNotNull(popup)
-        assertNotNull(find(popup!!, reminder.title))
+        assertNotNull(find(popup!!, alarm.title))
         assertEquals(NotificationManager.IMPORTANCE_DEFAULT, importance())
         assertNull(posted!!.fullScreenIntent)
         assertTrue(Reminders.all(context).isEmpty())
@@ -185,7 +189,7 @@ class ReminderTest {
     fun `a new reminder replaces the last, and cancelling closes it`() {
         deliver(reminder.copy(id = 8, ring = false))
         deliver()
-        assertNotNull(find(popup!!, reminder.title))
+        assertNotNull(find(popup!!, alarm.title))
         Reminders.cancel(context, 8)
         idle(1000)
         assertNotNull(popup)
@@ -196,8 +200,58 @@ class ReminderTest {
     }
 
     @Test
-    fun `flicking it away silences the reminder`() {
-        deliver()
+    fun `sets the next alarm when one goes off`() {
+        val next = alarm.copy(time = alarm.time + hour, ask = true)
+        val last = alarm.copy(time = alarm.time + 24 * hour)
+        deliver(reminder.copy(alarms = listOf(alarm, next, last)))
+        assertEquals(next.time, alarms.scheduledAlarms.single().triggerAtMs)
+        assertEquals(listOf(next, last), Reminders.all(context).single().alarms)
+        // Rescheduling, as the app does when it opens, doesn't silence it.
+        Reminders.schedule(context, reminder.copy(alarms = listOf(next)))
+        assertNotNull(popup)
+        assertNotNull(posted)
+    }
+
+    @Test
+    fun `only shows the last one missed while the phone was off`() {
+        val old = alarm.copy(time = alarm.time - 5 * hour, title = "Old")
+        deliver(reminder.copy(alarms = listOf(old, alarm)))
+        assertNull(find(popup!!, "Old"))
+        assertNotNull(find(popup!!, alarm.title))
+    }
+
+    @Test
+    fun `asks quietly, with three answers`() {
+        deliver(reminder.copy(alarms = listOf(alarm.copy(ask = true))))
+        assertEquals("chime_popup_1", posted!!.channelId)
+        assertEquals(
+            listOf("Done", "More time", "Tomorrow"),
+            posted!!.actions.map { it.title.toString() },
+        )
+        find(popup!!, "Tomorrow")!!.performClick()
+        val opened = shadowOf(context).nextStartedActivity
+        assertEquals(7 to "tomorrow", ReminderNotification.choiceIn(opened))
+    }
+
+    @Test
+    fun `encouragement stays a plain notification, and is skipped if stale`() {
+        deliver(reminder.copy(message = true, ring = false))
+        assertNull(popup)
+        assertEquals("messages_1", posted!!.channelId)
+        assertNull(posted!!.actions)
+        Reminders.silence(context, 7)
+        deliver(
+            reminder.copy(
+                message = true,
+                alarms = listOf(alarm.copy(time = alarm.time - 5 * hour)),
+            ),
+        )
+        assertNull(posted)
+    }
+
+    @Test
+    fun `flicking it away silences the reminder, but not later ones`() {
+        deliver(reminder.copy(alarms = listOf(alarm, alarm.copy(time = alarm.time + hour))))
         val view = popup!!
         fun touch(action: Int, x: Float) {
             val event = android.view.MotionEvent.obtain(0, 0, action, x, 300f, 0)
@@ -211,6 +265,7 @@ class ReminderTest {
         assertNull(popup)
         assertNull(posted)
         assertNull(shadowOf(context).nextStartedActivity)
+        assertEquals(1, Reminders.all(context).single().alarms.size)
     }
 
     /** Fits, whatever the words and text size. Pictures go to build/popup in the project. */
@@ -220,16 +275,24 @@ class ReminderTest {
             "before the end of the month"
         for ((name, scale, shown) in listOf(
             Triple("plain", 1f, reminder),
-            Triple("long", 1f, reminder.copy(title = long, body = long, color = 0xFFFFB627.toInt())),
-            Triple("large", 2f, reminder.copy(title = long, color = 0xFF0B7A75.toInt())),
+            Triple("ask", 1f, reminder.copy(alarms = listOf(alarm.copy(ask = true)))),
+            Triple("long", 1f, reminder.copy(
+                    alarms = listOf(alarm.copy(title = long, body = long)),
+                    color = 0xFFFFB627.toInt(),
+                )),
+            Triple("large", 2f, reminder.copy(
+                    alarms = listOf(alarm.copy(title = long, ask = true)),
+                    color = 0xFF0B7A75.toInt(),
+                )),
         )) {
             RuntimeEnvironment.setFontScale(scale)
             deliver(shown)
             val view = popup!!
             assertTrue(view.width > 0 && view.height < 854 * 3)
-            for (label in listOf("Done", "Snooze 10 min")) {
-                val text = find(view, label) as TextView
+            for (label in listOf("Done", "Snooze 10 min", "More time", "Tomorrow")) {
+                val text = find(view, label) as TextView? ?: continue
                 val layout = text.layout
+                if (' ' !in label) assertEquals(label, 1, layout.lineCount)
                 assertFalse((0 until layout.lineCount).any { layout.getEllipsisCount(it) > 0 })
             }
             save(view, name)

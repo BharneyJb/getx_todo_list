@@ -11,7 +11,6 @@ import '../core/material.dart';
 import '../core/theme.dart';
 import '../data/reminders.dart';
 import '../widgets/complete.dart';
-import '../widgets/messages.dart';
 import '../widgets/pebble.dart';
 import '../widgets/urgency_badge.dart';
 
@@ -57,23 +56,23 @@ class _ReminderPageState extends State<ReminderPage>
   /// However the page was left, stop the sound and lock the phone up again.
   void _left() {
     // Completing or snoozing a todo already updates its reminder.
-    if (!_answered) _reminders.cancel(widget.todoId);
+    if (!_answered) _reminders.silence(widget.todoId);
     _reminders.leaveLockScreen();
   }
 
   void _done() {
     HapticFeedback.mediumImpact();
-    final item = _item;
-    _answered = item != null;
-    final navigator = Navigator.of(context)..pop();
-    if (item != null) completeTodo(navigator, item.task.id, item.todo);
+    _answer(
+      (navigator, item) => completeTodo(navigator, item.task.id, item.todo),
+    );
   }
 
-  void _snooze() {
+  /// Leaves the page and then does something with the todo.
+  void _answer(void Function(NavigatorState, TodoItem) action) {
     final item = _item;
     _answered = item != null;
     final navigator = Navigator.of(context)..pop();
-    if (item != null) snoozeTodo(navigator, item);
+    if (item != null) action(navigator, item);
   }
 
   @override
@@ -190,26 +189,39 @@ class _ReminderPageState extends State<ReminderPage>
                             ),
                           ),
                           const SizedBox(height: 6),
-                          Row(
-                            children: [
-                              for (final (label, action) in [
-                                ('Snooze 10 min', _snooze),
-                                ('Not now', () => Navigator.pop(context)),
-                              ])
-                                Expanded(
-                                  child: TextButton(
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: ink,
-                                    ),
-                                    onPressed: action,
-                                    child: Text(
-                                      label,
-                                      textAlign: TextAlign.center,
+                          for (final row in [
+                            [
+                              ('Snooze 10 min', () => _answer(snoozeTodo)),
+                              (
+                                'Give me an hour',
+                                () => _answer(
+                                  (navigator, item) =>
+                                      snoozeTodo(navigator, item, minutes: 60),
+                                ),
+                              ),
+                            ],
+                            [
+                              ('Tomorrow', () => _answer(moveToTomorrow)),
+                              ('Not now', () => Navigator.pop(context)),
+                            ],
+                          ])
+                            Row(
+                              children: [
+                                for (final (label, action) in row)
+                                  Expanded(
+                                    child: TextButton(
+                                      style: TextButton.styleFrom(
+                                        foregroundColor: ink,
+                                      ),
+                                      onPressed: action,
+                                      child: Text(
+                                        label,
+                                        textAlign: TextAlign.center,
+                                      ),
                                     ),
                                   ),
-                                ),
-                            ],
-                          ),
+                              ],
+                            ),
                         ],
                       ),
                     ),
@@ -243,16 +255,6 @@ class _ReminderPageState extends State<ReminderPage>
       ..rotateZ(lean)
       ..multiply(Matrix4.diagonal3Values(1 + squash, 1 - squash, 1));
   }
-}
-
-/// Snoozes a todo and says when it will be back.
-void snoozeTodo(NavigatorState navigator, TodoItem item) {
-  final time = Get.find<TaskController>().snooze(item);
-  if (!navigator.mounted) return;
-  showMessage(
-    navigator.context,
-    'I’ll remind you again at ${describeTime(time.hour * 60 + time.minute)}',
-  );
 }
 
 /// Rings spreading out from where the pebble lands.

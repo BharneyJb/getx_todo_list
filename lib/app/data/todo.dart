@@ -3,74 +3,182 @@ import 'dart:math';
 import 'package:equatable/equatable.dart';
 
 import '../core/dates.dart';
+import 'repeat.dart';
 
 final _random = Random();
 
 /// Ids double as Android notification ids, which must fit in 31 bits.
-int newId() => _random.nextInt(0x7fffffff);
+/// The first few are left for messages that aren't about a todo.
+int newId() => 100 + _random.nextInt(0x7fffffff - 100);
 
 /// One small step towards finishing a [Task].
+///
+/// One that repeats is never done for good. Completing it moves it on to its
+/// next day and remembers the day it was done.
 class Todo extends Equatable {
+  /// How many of a repeating todo's days to remember.
+  static const maxDoneDays = 400;
+
   final int id;
   final String title;
 
   /// The day it is due, with no time of day.
   final DateTime? due;
 
-  /// When to send a reminder on the due day, in minutes after midnight.
-  final int? remindAt;
+  /// When to send reminders on the due day, in minutes after midnight, sorted.
+  final List<int> times;
+  final Repeat? repeat;
+
+  /// One more reminder, asked for from an earlier one.
+  final DateTime? snoozedTo;
 
   /// When it was completed, or null while it is still to do.
   final DateTime? doneAt;
+
+  /// The days a repeating todo was done on, oldest first.
+  final List<DateTime> doneDays;
+
+  /// The next day of a repeating todo that has just been done. Until then
+  /// there's nothing to do.
+  final DateTime? restingUntil;
 
   const Todo({
     required this.id,
     required this.title,
     this.due,
-    this.remindAt,
+    this.times = const [],
+    this.repeat,
+    this.snoozedTo,
     this.doneAt,
+    this.doneDays = const [],
+    this.restingUntil,
   });
 
-  factory Todo.create(String title, {DateTime? due, int? remindAt}) =>
-      Todo(id: newId(), title: title, due: due, remindAt: remindAt);
+  factory Todo.create(
+    String title, {
+    DateTime? due,
+    int? remindAt,
+    List<int> times = const [],
+    Repeat? repeat,
+  }) => Todo(
+    id: newId(),
+    title: title,
+    due: due,
+    times: [?remindAt, ...times],
+    repeat: repeat,
+  );
+
+  Todo _copy({
+    String? title,
+    DateTime? Function()? due,
+    List<int>? times,
+    Repeat? Function()? repeat,
+    DateTime? Function()? snoozedTo,
+    DateTime? Function()? doneAt,
+    List<DateTime>? doneDays,
+    DateTime? Function()? restingUntil,
+  }) => Todo(
+    id: id,
+    title: title ?? this.title,
+    due: due == null ? this.due : due(),
+    times: times ?? this.times,
+    repeat: repeat == null ? this.repeat : repeat(),
+    snoozedTo: snoozedTo == null ? this.snoozedTo : snoozedTo(),
+    doneAt: doneAt == null ? this.doneAt : doneAt(),
+    doneDays: doneDays ?? this.doneDays,
+    restingUntil: restingUntil == null ? this.restingUntil : restingUntil(),
+  );
 
   bool get done => doneAt != null;
 
-  DateTime? get reminderTime {
-    final day = due, minutes = remindAt;
-    if (day == null || minutes == null) return null;
-    return DateTime(day.year, day.month, day.day, minutes ~/ 60, minutes % 60);
-  }
+  /// The first reminder of the day.
+  int? get remindAt => times.firstOrNull;
+
+  /// Whether there is nothing to do for now: it's done, or it repeats and has
+  /// been done until its next day.
+  bool settledOn(DateTime today) =>
+      done || (restingUntil != null && restingUntil!.isAfter(today));
+
+  /// Whether it was done on [day].
+  bool wasDoneOn(DateTime day) => repeat == null
+      ? doneAt != null && dayOf(doneAt!) == day
+      : doneDays.contains(day);
+
+  bool isMissed(DateTime today) => !done && due != null && due!.isBefore(today);
 
   Todo completed(DateTime? when) =>
-      Todo(id: id, title: title, due: due, remindAt: remindAt, doneAt: when);
+      _copy(doneAt: () => when, snoozedTo: when == null ? null : () => null);
+
+  /// A repeating todo once it has been done at [when].
+  Todo movedOn(DateTime when) {
+    final today = dayOf(when);
+    final from = due != null && due!.isAfter(today) ? due! : today;
+    final days = [...doneDays, today];
+    final next = repeat!.after(from);
+    return _copy(
+      due: () => next,
+      restingUntil: () => next,
+      snoozedTo: () => null,
+      doneDays: days.sublist(max(0, days.length - maxDoneDays)),
+    );
+  }
+
+  /// A repeating todo as it was before it was last done.
+  Todo movedBack() => _copy(
+    due: () => doneDays.last,
+    restingUntil: () => null,
+    doneDays: doneDays.sublist(0, doneDays.length - 1),
+  );
 
   Todo edited({
     required String title,
     required DateTime? due,
-    required int? remindAt,
-  }) =>
-      Todo(id: id, title: title, due: due, remindAt: remindAt, doneAt: doneAt);
+    required List<int> times,
+    required Repeat? repeat,
+  }) => _copy(
+    title: title,
+    due: () => due,
+    times: times,
+    repeat: () => repeat,
+    snoozedTo: () => null,
+    restingUntil: due == this.due && repeat == this.repeat ? null : () => null,
+  );
+
+  /// The same todo on another day.
+  Todo movedTo(DateTime day) =>
+      _copy(due: () => day, snoozedTo: () => null, restingUntil: () => null);
 
   /// The same todo, to be reminded of at [time].
-  Todo plannedFor(DateTime time) => edited(
-    title: title,
-    due: dayOf(time),
-    remindAt: time.hour * 60 + time.minute,
+  Todo plannedFor(DateTime time) => _copy(
+    due: () => dayOf(time),
+    times: [time.hour * 60 + time.minute],
+    snoozedTo: () => null,
+  );
+
+  /// The same todo, with one more reminder at [time].
+  Todo snoozed(DateTime time) => _copy(
+    // A repeating todo keeps its own days.
+    due: repeat == null ? () => dayOf(time) : null,
+    snoozedTo: () => time,
   );
 
   factory Todo.fromJson(Map<String, dynamic> json) {
-    final due = json['due'];
-    final doneAt = json['doneAt'];
+    DateTime? date(String key) =>
+        json[key] == null ? null : DateTime.parse(json[key]);
     return Todo(
       id: json['id'] ?? newId(),
       title: json['title'],
-      due: due == null ? null : DateTime.parse(due),
-      remindAt: json['remindAt'],
+      due: date('due'),
+      // There used to be only one.
+      times: List<int>.from(json['times'] ?? [?json['remindAt']]),
+      repeat: json['due'] == null ? null : Repeat.fromJson(json['repeat']),
+      snoozedTo: date('snoozedTo'),
       // The first version of the app only saved whether a todo was done.
-      doneAt: json['done'] == true
-          ? (doneAt == null ? DateTime(2000) : DateTime.parse(doneAt))
-          : null,
+      doneAt: json['done'] == true ? date('doneAt') ?? DateTime(2000) : null,
+      doneDays: [
+        for (final day in json['doneDays'] ?? const []) DateTime.parse(day),
+      ],
+      restingUntil: date('restingUntil'),
     );
   }
 
@@ -79,10 +187,25 @@ class Todo extends Equatable {
     'title': title,
     'done': done,
     if (due != null) 'due': dayKey(due!),
-    if (remindAt != null) 'remindAt': remindAt,
+    if (times.isNotEmpty) 'times': times,
+    if (repeat != null) 'repeat': repeat!.toJson(),
+    if (snoozedTo != null) 'snoozedTo': snoozedTo!.toIso8601String(),
     if (done) 'doneAt': doneAt!.toIso8601String(),
+    if (doneDays.isNotEmpty)
+      'doneDays': [for (final day in doneDays) dayKey(day)],
+    if (restingUntil != null) 'restingUntil': dayKey(restingUntil!),
   };
 
   @override
-  List<Object?> get props => [id, title, due, remindAt, doneAt];
+  List<Object?> get props => [
+    id,
+    title,
+    due,
+    times,
+    repeat,
+    snoozedTo,
+    doneAt,
+    doneDays,
+    restingUntil,
+  ];
 }

@@ -7,7 +7,7 @@ Finish big things one small step at a time. Pebbly is a Flutter app for Android 
 - A **task** is something bigger you want to finish, like "Move house".
 - A **todo** is one small step towards a task, like "Book a van".
 
-A task can have a deadline and an urgency, and the most pressing tasks come first. **Plan it for me** picks days and times for todos that don't have one. Reminders ring for about half a minute, or chime once if you prefer. They fill the screen if the phone is locked, and your pebble hops on top of a small stack of stones if you're using another app.
+A task can have a deadline, a priority and a category, and the most pressing tasks come first. A todo can repeat daily, weekly or monthly, with reminders at the times you choose. **Plan it for me** picks days and times for todos that don't have one. Reminders ring for about half a minute, or chime once if you prefer. They fill the screen if the phone is locked, and your pebble hops on top of a small stack of stones if you're using another app. An hour later, a check-in asks if the todo is done, needs more time or should move to tomorrow.
 
 Each todo you do sets a stone on its task's stack. When the stack is full, the task is finished.
 
@@ -15,7 +15,8 @@ Each todo you do sets a stone on its task's stack. When the stack is full, the t
 | --- | --- |
 | Today | Todos from every task, grouped by when they're due |
 | Tasks | Every task and how far its stack has grown |
-| You | Your streak, last seven days, pebble, daily goal and theme |
+| Progress | What you did each week or month, by category, plus habits and streaks |
+| You | Your pebble, daily goal, notifications and theme |
 
 ## Run it
 

@@ -33,17 +33,19 @@ object ReminderPopup {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && Settings.canDrawOverlays(context)
 
     /** Whether the pop-up is allowed and would be seen, without disturbing anyone. */
-    fun canShowNow(context: Context, reminder: Reminder): Boolean {
+    fun canShowNow(context: Context, notice: Notice): Boolean {
         val filter = context.getSystemService(NotificationManager::class.java)
             .currentInterruptionFilter
         return isAllowed(context) &&
-            !ReminderNotification.isOff(context, reminder.ring) &&
+            // Encouragement shouldn't get in the way of anything.
+            !notice.message &&
+            !ReminderNotification.isOff(context, notice.ring) &&
             filter <= NotificationManager.INTERRUPTION_FILTER_ALL &&
             context.getSystemService(PowerManager::class.java).isInteractive &&
             !context.getSystemService(KeyguardManager::class.java).isKeyguardLocked
     }
 
-    fun show(context: Context, reminder: Reminder) {
+    fun show(context: Context, notice: Notice) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         close()
         val app = context.applicationContext
@@ -55,12 +57,12 @@ object ReminderPopup {
         } else {
             app
         }
-        val popup = ReminderPopupView(screen, reminder) { action ->
+        val popup = ReminderPopupView(screen, notice) { action ->
             if (action == null) {
-                Reminders.cancel(app, reminder.id)
+                Reminders.silence(app, notice.id)
             } else {
-                app.startActivity(ReminderNotification.intent(app, reminder.id, action))
-                close(reminder.id)
+                app.startActivity(ReminderNotification.intent(app, notice.id, action))
+                close(notice.id)
             }
         }
         val metrics = screen.resources.displayMetrics
@@ -85,10 +87,10 @@ object ReminderPopup {
         }
         view = popup
         windows = manager
-        showing = reminder.id
+        showing = notice.id
         popup.enter(animate = ValueAnimator.areAnimatorsEnabled())
         // Afterwards the reminder waits with the other notifications.
-        handler.postDelayed({ close(reminder.id) }, if (reminder.ring) 30_000L else 12_000L)
+        handler.postDelayed({ close(notice.id) }, if (notice.ring) 30_000L else 15_000L)
     }
 
     /** Closes the pop-up, or only the one for [id]. */

@@ -1,6 +1,5 @@
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:intl/intl.dart';
 
 import '../controllers/profile_controller.dart';
 import '../controllers/task_controller.dart';
@@ -15,7 +14,7 @@ import '../widgets/pebble.dart';
 import '../widgets/reminder_setup.dart';
 import 'privacy_page.dart';
 
-/// Someone's progress, and everything they can make their own.
+/// Everything someone can make their own.
 class YouPage extends StatelessWidget {
   const YouPage({super.key});
 
@@ -46,7 +45,6 @@ class YouPage extends StatelessWidget {
         child: Obx(() {
           final profile = controller.value;
           final streak = tasks.streak;
-          final best = tasks.bestWeekday;
           return ListView(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
             children: [
@@ -83,29 +81,6 @@ class YouPage extends StatelessWidget {
                       ),
                     ),
                   ],
-                ),
-                const SizedBox(height: 24),
-                _Panel(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Last 7 days', style: context.text.titleMedium),
-                      const SizedBox(height: 16),
-                      _Week(tasks: tasks, color: colors.accent),
-                      const SizedBox(height: 16),
-                      Text(
-                        [
-                          '${count(tasks.totalDone, 'todo')} done so far.',
-                          if (best != null)
-                            '${DateFormat.EEEE().format(DateTime(2024, 1, best))} '
-                                'is your best day.',
-                        ].join(' '),
-                        style: context.text.bodyMedium!.copyWith(
-                          color: colors.muted,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
                 const _Heading('Make it yours'),
                 _Panel(
@@ -153,6 +128,38 @@ class YouPage extends StatelessWidget {
                       _Link(
                         'Make them hard to miss',
                         () => showReminderSetup(context),
+                      ),
+                    ],
+                  ),
+                ),
+                const _Heading('Staying on track'),
+                _Panel(
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      _Message(
+                        title: 'Daily encouragement',
+                        body: 'A kind word to start the day',
+                        on: profile.cheers,
+                        time: profile.cheerAt,
+                        onChanged: (on) => profile.copyWith(cheers: on),
+                        onTime: (time) => profile.copyWith(cheerAt: time),
+                      ),
+                      _Message(
+                        title: 'Check-ins',
+                        body:
+                            'Asks if a todo is done an hour after its '
+                            'reminder, and in the evening',
+                        on: profile.checkIns,
+                        time: profile.reviewAt,
+                        onChanged: (on) => profile.copyWith(checkIns: on),
+                        onTime: (time) => profile.copyWith(reviewAt: time),
+                      ),
+                      _Message(
+                        title: 'Weekly report',
+                        body: 'How your week went, on Sunday at 6 PM',
+                        on: profile.weeklyReport,
+                        onChanged: (on) => profile.copyWith(weeklyReport: on),
                       ),
                     ],
                   ),
@@ -250,98 +257,6 @@ class _NameFieldState extends State<_NameField> {
   );
 }
 
-/// The last seven days, each a pile of the todos done.
-class _Week extends StatelessWidget {
-  final TaskController tasks;
-  final Color color;
-  const _Week({required this.tasks, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    final days = [for (var i = 6; i >= 0; i--) addDays(tasks.today, -i)];
-    final counts = [for (final day in days) tasks.doneOn(day)];
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        for (final (i, day) in days.indexed)
-          Expanded(
-            child: Semantics(
-              label:
-                  '${DateFormat.EEEE().format(day)}: '
-                  '${count(counts[i], 'todo')} done',
-              excludeSemantics: true,
-              child: Column(
-                children: [
-                  Text(
-                    counts[i] == 0 ? '' : '${counts[i]}',
-                    style: context.text.labelMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  SizedBox(
-                    height: _PilePainter.stoneHeight * _PilePainter.maxStones,
-                    width: 34,
-                    child: CustomPaint(
-                      painter: _PilePainter(
-                        counts[i],
-                        color,
-                        context.colors.line,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    i == 6 ? 'Today' : DateFormat.E().format(day),
-                    maxLines: 1,
-                    overflow: TextOverflow.fade,
-                    softWrap: false,
-                    style: context.text.labelMedium!.copyWith(
-                      fontSize: 12,
-                      color: i == 6 ? context.colors.ink : context.colors.muted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
-class _PilePainter extends CustomPainter {
-  static const maxStones = 6;
-  static const stoneHeight = 15.0;
-
-  final int done;
-  final Color color, empty;
-  _PilePainter(this.done, this.color, this.empty);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    Rect stone(int i) => Rect.fromLTWH(
-      (i.isOdd ? 1.5 : -1.5) + 2,
-      size.height - stoneHeight * (i + 1),
-      size.width - 4,
-      stoneHeight,
-    );
-    if (done == 0) {
-      canvas.drawPath(stonePath(stone(0), 1), Paint()..color = empty);
-    }
-    for (var i = 0; i < done && i < maxStones; i++) {
-      paintStone(
-        canvas,
-        stone(i),
-        i.isEven ? color : Color.lerp(color, Colors.white, 0.22)!,
-        i + 1,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_PilePainter old) =>
-      old.done != done || old.color != color || old.empty != empty;
-}
-
 class _Heading extends StatelessWidget {
   final String text;
   const _Heading(this.text);
@@ -378,5 +293,73 @@ class _Link extends StatelessWidget {
     contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
     title: Text(text, style: context.text.bodyLarge),
     trailing: Icon(Icons.chevron_right_rounded, color: context.colors.muted),
+  );
+}
+
+/// A kind of message that can be switched off, or moved to another time.
+class _Message extends StatelessWidget {
+  final String title, body;
+  final bool on;
+  final int? time;
+  final Profile Function(bool on) onChanged;
+  final Profile Function(int time)? onTime;
+
+  const _Message({
+    required this.title,
+    required this.body,
+    required this.on,
+    required this.onChanged,
+    this.time,
+    this.onTime,
+  });
+
+  Future<void> _switch(BuildContext context, bool on) async {
+    Get.find<ProfileController>().save(onChanged(on));
+    if (!on || await prepareReminders(context) || !context.mounted) return;
+    showMessage(
+      context,
+      'Turn on notifications for this app in your phone’s settings',
+    );
+  }
+
+  Future<void> _pickTime(BuildContext context) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: time! ~/ 60, minute: time! % 60),
+    );
+    if (picked == null) return;
+    Get.find<ProfileController>().save(
+      onTime!(picked.hour * 60 + picked.minute),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SwitchListTile(
+        value: on,
+        onChanged: (on) => _switch(context, on),
+        activeTrackColor: context.colors.ink,
+        activeThumbColor: context.colors.surface,
+        contentPadding: const EdgeInsets.fromLTRB(18, 4, 12, 4),
+        title: Text(title, style: context.text.bodyLarge),
+        subtitle: Text(
+          body,
+          style: context.text.bodyMedium!.copyWith(color: context.colors.muted),
+        ),
+      ),
+      if (on && time != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          child: Choice(
+            label: describeTime(time!),
+            icon: Icons.schedule_rounded,
+            selected: false,
+            onPanel: true,
+            onTap: () => _pickTime(context),
+          ),
+        ),
+    ],
   );
 }

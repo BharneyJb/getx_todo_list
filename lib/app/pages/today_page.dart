@@ -8,6 +8,7 @@ import '../core/material.dart';
 import '../core/theme.dart';
 import '../data/profile.dart';
 import '../data/task.dart';
+import '../widgets/catch_up_sheet.dart';
 import '../widgets/hero_header.dart';
 import '../widgets/pebble.dart';
 import '../widgets/plan_sheet.dart';
@@ -25,7 +26,7 @@ class TodayPage extends StatelessWidget {
     final profile = Get.find<ProfileController>();
     return Obx(() {
       final sections = [
-        ('Overdue', tasks.overdue),
+        ('Missed', tasks.overdue),
         ('Today', tasks.dueToday),
         ('Coming up', tasks.upcoming),
         ('Anytime', tasks.anytime),
@@ -54,11 +55,26 @@ class TodayPage extends StatelessWidget {
                     for (final (title, items) in sections) ...[
                       Padding(
                         padding: const EdgeInsets.fromLTRB(6, 20, 6, 10),
-                        child: Text(title, style: context.text.titleLarge),
+                        child: title == 'Missed'
+                            ? Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      title,
+                                      style: context.text.titleLarge,
+                                    ),
+                                  ),
+                                  TextButton(
+                                    onPressed: () => showCatchUpSheet(context),
+                                    child: const Text('Catch up'),
+                                  ),
+                                ],
+                              )
+                            : Text(title, style: context.text.titleLarge),
                       ),
                       for (final (:task, :todo) in items)
                         TodoRow(
-                          key: ValueKey((todo.id, todo.done)),
+                          key: ValueKey((todo.id, todo.due, todo.done)),
                           task: task,
                           todo: todo,
                           showTask: true,

@@ -29,6 +29,16 @@ class Profile extends Equatable {
   final int planFrom, planTo;
   final bool planWeekends;
 
+  /// Whether to ask about todos that aren't done yet, after their reminders
+  /// and every evening at [reviewAt].
+  final bool checkIns;
+  final int reviewAt;
+
+  /// Whether to send a bit of encouragement every day at [cheerAt].
+  final bool cheers;
+  final int cheerAt;
+  final bool weeklyReport;
+
   const Profile({
     this.name = '',
     this.stone = 0,
@@ -41,6 +51,11 @@ class Profile extends Equatable {
     this.planFrom = 9 * 60,
     this.planTo = 20 * 60,
     this.planWeekends = true,
+    this.checkIns = true,
+    this.reviewAt = 20 * 60,
+    this.cheers = true,
+    this.cheerAt = 8 * 60,
+    this.weeklyReport = true,
   });
 
   Profile copyWith({
@@ -55,6 +70,11 @@ class Profile extends Equatable {
     int? planFrom,
     int? planTo,
     bool? planWeekends,
+    bool? checkIns,
+    int? reviewAt,
+    bool? cheers,
+    int? cheerAt,
+    bool? weeklyReport,
   }) => Profile(
     name: name ?? this.name,
     stone: stone ?? this.stone,
@@ -67,6 +87,11 @@ class Profile extends Equatable {
     planFrom: planFrom ?? this.planFrom,
     planTo: planTo ?? this.planTo,
     planWeekends: planWeekends ?? this.planWeekends,
+    checkIns: checkIns ?? this.checkIns,
+    reviewAt: reviewAt ?? this.reviewAt,
+    cheers: cheers ?? this.cheers,
+    cheerAt: cheerAt ?? this.cheerAt,
+    weeklyReport: weeklyReport ?? this.weeklyReport,
   );
 
   factory Profile.fromJson(Map<String, dynamic> json) => Profile(
@@ -84,6 +109,11 @@ class Profile extends Equatable {
     planFrom: json['planFrom'] ?? 9 * 60,
     planTo: json['planTo'] ?? 20 * 60,
     planWeekends: json['planWeekends'] ?? true,
+    checkIns: json['checkIns'] ?? true,
+    reviewAt: json['reviewAt'] ?? 20 * 60,
+    cheers: json['cheers'] ?? true,
+    cheerAt: json['cheerAt'] ?? 8 * 60,
+    weeklyReport: json['weeklyReport'] ?? true,
   );
 
   Map<String, dynamic> toJson() => {
@@ -98,6 +128,11 @@ class Profile extends Equatable {
     'planFrom': planFrom,
     'planTo': planTo,
     'planWeekends': planWeekends,
+    'checkIns': checkIns,
+    'reviewAt': reviewAt,
+    'cheers': cheers,
+    'cheerAt': cheerAt,
+    'weeklyReport': weeklyReport,
   };
 
   @override
@@ -113,5 +148,10 @@ class Profile extends Equatable {
     planFrom,
     planTo,
     planWeekends,
+    checkIns,
+    reviewAt,
+    cheers,
+    cheerAt,
+    weeklyReport,
   ];
 }

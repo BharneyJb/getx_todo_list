@@ -20,6 +20,8 @@ const taskIcons = <int, IconData>{
   10: Icons.music_note_rounded,
   11: Icons.restaurant_rounded,
   12: Icons.celebration_rounded,
+  13: Icons.self_improvement_rounded,
+  14: Icons.trending_up_rounded,
   0xe59c: Icons.shopping_cart_rounded,
   0xe071: Icons.airport_shuttle_rounded,
   0xe8f2: Icons.movie_rounded,

@@ -6,15 +6,25 @@ import '../core/dates.dart';
 import '../core/icons.dart';
 import '../core/material.dart';
 import '../core/theme.dart';
+import '../data/category.dart';
 import '../data/task.dart';
+import '../widgets/choice.dart';
 import '../widgets/stone_stack.dart';
 import '../widgets/urgency_badge.dart';
 import 'task_page.dart';
 
 /// Every task, each shown as the stack of stones its todos are building.
-class TasksPage extends StatelessWidget {
+class TasksPage extends StatefulWidget {
   final VoidCallback onNewTask;
   const TasksPage({super.key, required this.onNewTask});
+
+  @override
+  State<TasksPage> createState() => _TasksPageState();
+}
+
+class _TasksPageState extends State<TasksPage> {
+  /// Shows only this category, or all of them if null.
+  TaskCategory? _category;
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +38,12 @@ class TasksPage extends StatelessWidget {
         child: Obx(() {
           final tasks = [...controller.tasks]
             ..sort(Task.mostPressingFirst(controller.today));
+          final used = {for (final task in tasks) ?task.category};
+          // The last task of a category can be deleted while it's picked.
+          final category = used.contains(_category) ? _category : null;
+          if (category != null) {
+            tasks.removeWhere((task) => task.category != category);
+          }
           return CustomScrollView(
             slivers: [
               SliverToBoxAdapter(
@@ -51,6 +67,31 @@ class TasksPage extends StatelessWidget {
                   ),
                 ),
               ),
+              if (used.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                    child: Row(
+                      spacing: 8,
+                      children: [
+                        Choice(
+                          label: 'All',
+                          selected: category == null,
+                          onTap: () => setState(() => _category = null),
+                        ),
+                        for (final option in TaskCategory.values)
+                          if (used.contains(option))
+                            Choice(
+                              label: option.label,
+                              icon: iconFor(option.icon),
+                              selected: category == option,
+                              onTap: () => setState(() => _category = option),
+                            ),
+                      ],
+                    ),
+                  ),
+                ),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 0, 16, 104),
                 sliver: SliverGrid(
@@ -63,7 +104,7 @@ class TasksPage extends StatelessWidget {
                   delegate: SliverChildListDelegate([
                     for (final task in tasks)
                       TaskCard(key: ValueKey(task.id), task: task),
-                    _NewTaskCard(onTap: onNewTask),
+                    _NewTaskCard(onTap: widget.onNewTask),
                   ]),
                 ),
               ),
@@ -82,12 +123,15 @@ class TaskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = Color(task.color);
-    final badge = UrgencyBadge.of(task, Get.find<TaskController>().today);
+    final today = Get.find<TaskController>().today;
+    final badge = UrgencyBadge.of(task, today);
     final status = task.todos.isEmpty
         ? 'No todos yet'
         : task.finished
         ? 'Finished'
-        : '${task.doneCount} of ${count(task.todos.length, 'todo')}';
+        : task.restingOn(today)
+        ? 'Done for now'
+        : '${task.doneCountOn(today)} of ${count(task.todos.length, 'todo')}';
     return Material(
       color: context.soften(color),
       borderRadius: BorderRadius.circular(28),
@@ -125,7 +169,7 @@ class TaskCard extends StatelessWidget {
               const SizedBox(height: 12),
               Expanded(
                 child: StoneStack(
-                  done: task.doneCount,
+                  done: task.doneCountOn(today),
                   total: task.todos.length,
                   color: color,
                   outline: context.colors.ink.withValues(alpha: 0.32),

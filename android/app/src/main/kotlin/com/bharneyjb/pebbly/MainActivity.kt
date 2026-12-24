@@ -56,7 +56,7 @@ class MainActivity : FlutterActivity() {
             if (keyguard.isKeyguardLocked) showOverLockScreen(true)
         } else {
             choice = id to action
-            Reminders.cancel(this, id)
+            Reminders.silence(this, id)
         }
     }
 
@@ -120,17 +120,27 @@ class MainActivity : FlutterActivity() {
                     this,
                     Reminder(
                         id = call.argument<Number>("id")!!.toInt(),
-                        title = call.argument("title")!!,
-                        body = call.argument("body")!!,
-                        time = call.argument<Number>("time")!!.toLong(),
                         color = call.argument<Number>("color")!!.toInt(),
                         ring = call.argument("ring")!!,
+                        alarms = call.argument<List<Map<String, Any>>>("alarms")!!.map {
+                            Alarm(
+                                time = (it["time"] as Number).toLong(),
+                                title = it["title"] as String,
+                                body = it["body"] as String,
+                                ask = it["ask"] as Boolean,
+                            )
+                        },
+                        message = call.argument<String>("kind") == "message",
                     ),
                 )
                 result.success(null)
             }
             "cancel" -> {
                 Reminders.cancel(this, (call.arguments as Number).toInt())
+                result.success(null)
+            }
+            "silence" -> {
+                Reminders.silence(this, (call.arguments as Number).toInt())
                 result.success(null)
             }
             "cancelAll" -> {

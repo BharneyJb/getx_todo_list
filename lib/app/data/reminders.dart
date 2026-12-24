@@ -2,11 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import 'alarms.dart';
 import 'task.dart';
 import 'todo.dart';
 
 /// What someone did with a reminder.
-enum ReminderAction { open, done, snooze }
+/// [later] asks for an hour more, and [tomorrow] for another day.
+enum ReminderAction { open, done, snooze, later, tomorrow }
 
 typedef ReminderEvent = ({int todoId, ReminderAction action});
 
@@ -17,6 +19,9 @@ typedef ReminderEvent = ({int todoId, ReminderAction action});
 class ReminderService extends GetxService {
   /// Stands in for a todo's id in the reminder people can try out.
   static const testId = 1;
+
+  /// These stand in for a todo's id in messages about everything at once.
+  static const cheerId = 2, reviewId = 3, reportId = 4;
 
   static const _phone = MethodChannel('pebbly/reminders');
 
@@ -79,50 +84,63 @@ class ReminderService extends GetxService {
 
   // Scheduling
 
-  /// Makes the reminder for [todo] match its current state. It rings for half
-  /// a minute if [ring] is set, and chimes once if not.
-  Future<void> update(Todo todo, Task task, {required bool ring}) async {
-    final time = todo.reminderTime;
-    if (todo.done || time == null || !time.isAfter(DateTime.now())) {
-      return cancel(todo.id);
-    }
-    await _schedule(
-      id: todo.id,
-      title: todo.title,
-      body: 'A step towards ${task.title}',
-      time: time,
-      color: Color(task.color),
-      ring: ring,
-    );
-  }
+  /// Replaces everything still to come for a todo with [alarms]. They ring for
+  /// half a minute if [ring] is set, and chime once if not.
+  Future<void> update(
+    Todo todo,
+    Task task,
+    List<Alarm> alarms, {
+    required bool ring,
+  }) => _schedule(todo.id, 'todo', alarms, Color(task.color), ring: ring);
+
+  /// Replaces one kind of message, by its id, with [alarms].
+  Future<void> updateMessages(int id, List<Alarm> alarms, Color color) =>
+      alarms.isEmpty
+      ? cancel(id)
+      : _schedule(id, 'message', alarms, color, ring: false);
 
   /// Sends a pretend reminder in ten seconds.
   Future<void> test({required bool ring, required Color color}) => _schedule(
-    id: testId,
-    title: 'This is a test reminder',
-    body: 'Your todos will look like this',
-    time: DateTime.now().add(const Duration(seconds: 10)),
-    color: color,
+    testId,
+    'todo',
+    [
+      (
+        time: DateTime.now().add(const Duration(seconds: 10)),
+        title: 'This is a test reminder',
+        body: 'Your todos will look like this',
+        ask: false,
+      ),
+    ],
+    color,
     ring: ring,
   );
 
-  Future<void> _schedule({
-    required int id,
-    required String title,
-    required String body,
-    required DateTime time,
-    required Color color,
+  Future<void> _schedule(
+    int id,
+    String kind,
+    List<Alarm> alarms,
+    Color color, {
     required bool ring,
   }) => _tell('schedule', {
     'id': id,
-    'title': title,
-    'body': body,
-    'time': time.millisecondsSinceEpoch,
+    'kind': kind,
     'color': color.toARGB32(),
     'ring': ring,
+    'alarms': [
+      for (final (:time, :title, :body, :ask) in alarms)
+        {
+          'time': time.millisecondsSinceEpoch,
+          'title': title,
+          'body': body,
+          'ask': ask,
+        },
+    ],
   });
 
-  /// Cancels a reminder, and silences it if it has already arrived.
+  /// Takes away a reminder that has arrived. Later ones still come.
+  Future<void> silence(int id) => _tell('silence', id);
+
+  /// Cancels everything still to come, and silences what has arrived.
   Future<void> cancel(int id) => _tell('cancel', id);
 
   Future<void> cancelAll() => _tell('cancelAll');

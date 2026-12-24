@@ -6,8 +6,10 @@ import 'package:getx_todo_list/app/controllers/task_controller.dart';
 import 'package:getx_todo_list/app/core/dates.dart';
 import 'package:getx_todo_list/app/core/material.dart';
 import 'package:getx_todo_list/app/core/theme.dart';
+import 'package:getx_todo_list/app/data/category.dart';
 import 'package:getx_todo_list/app/data/profile.dart';
 import 'package:getx_todo_list/app/data/reminders.dart';
+import 'package:getx_todo_list/app/data/repeat.dart';
 import 'package:getx_todo_list/app/data/storage.dart';
 import 'package:getx_todo_list/app/data/task.dart';
 import 'package:getx_todo_list/app/data/todo.dart';
@@ -145,7 +147,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Remind me at 9:00'), findsOneWidget);
+    expect(find.textContaining('9:00'), findsOneWidget);
+    // Another can be added, and starts a few hours later.
+    await tester.tap(find.text('Add another time'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('12:00'), findsOneWidget);
     await tester.tap(find.widgetWithText(FilledButton, 'Add todo'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(TodoRow, 'Call Mum'), findsOneWidget);
@@ -174,8 +182,11 @@ void main() {
     await openApp(tester);
     await tester.tap(find.byType(FloatingActionButton));
     await tester.pumpAndSettle();
-    for (final times in [findsOneWidget, findsNothing]) {
-      await tester.tap(find.textContaining('Remind me'));
+    for (final (label, times) in [
+      ('Remind me', findsOneWidget),
+      ('Add another time', findsNothing),
+    ]) {
+      await tester.tap(find.text(label));
       await tester.pumpAndSettle();
       await tester.tap(find.text('OK'));
       await tester.pumpAndSettle();
@@ -210,17 +221,18 @@ void main() {
       await remind(tester, ReminderAction.open);
       await tester.tap(find.text('Snooze 10 min'));
       await tester.pumpAndSettle();
-      expect(tasks.itemById(todoId)!.todo.remindAt, 610);
+      final todo = tasks.itemById(todoId)!.todo;
+      expect(todo.snoozedTo, DateTime(2026, 12, 23, 10, 10));
       expect(reminders.scheduled.keys, contains(todoId));
     });
 
     testWidgets('stops when dismissed with back', (tester) async {
       await remind(tester, ReminderAction.open);
-      reminders.scheduled[todoId] = true;
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.byType(ReminderPage), findsNothing);
-      expect(reminders.scheduled, isEmpty);
+      expect(reminders.silenced, [todoId]);
+      expect(reminders.scheduled.keys, contains(todoId));
       expect(tasks.itemById(todoId)!.todo.done, isFalse);
     });
 
@@ -242,6 +254,139 @@ void main() {
       expect(find.byType(ReminderPage), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     });
+  });
+
+  testWidgets('a todo can repeat on chosen days', (tester) async {
+    addTask('Family');
+    await openApp(tester);
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Call Mum');
+    await tester.scrollUntilVisible(
+      find.text('Weekly'),
+      200,
+      scrollable: find.byType(Scrollable).hitTestable().last,
+    );
+    await tester.tap(find.text('Weekly'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Less often'));
+    await tester.pumpAndSettle();
+    // Today is a Wednesday, so that day is already picked.
+    await tester.tap(find.text('Fri'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Wed'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Add todo'));
+    await tester.pumpAndSettle();
+    final todo = tasks.tasks.single.todos.single;
+    expect(todo.repeat, Repeat.weekly([5]));
+    expect(todo.due, DateTime(2026, 12, 25));
+    expect(find.text('Every Friday'), findsOneWidget);
+  });
+
+  testWidgets('a check-in can move a todo to tomorrow', (tester) async {
+    final todo = Todo.create('Call Mum', due: testToday, remindAt: 540);
+    addTask('Family', [todo]);
+    await openApp(tester);
+    reminders.events.value = (todoId: todo.id, action: ReminderAction.tomorrow);
+    await tester.pumpAndSettle();
+    expect(tasks.itemById(todo.id)!.todo.due, addDays(testToday, 1));
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(tasks.itemById(todo.id)!.todo.due, testToday);
+  });
+
+  testWidgets('missed todos can be caught up on, one by one', (tester) async {
+    final yesterday = addDays(testToday, -1);
+    addTask('Family', [
+      for (final title in ['Done', 'Moved', 'Dropped', 'Last'])
+        Todo.create('$title one', due: yesterday),
+    ]);
+    await openApp(tester);
+    await tester.tap(find.text('Catch up'));
+    await tester.pumpAndSettle();
+
+    Future<void> answer(String choice) async {
+      await tester.tap(find.text(choice).hitTestable().first);
+      await tester.pumpAndSettle();
+    }
+
+    final sheet = find.byType(BottomSheet);
+    await tester.tap(
+      find.descendant(of: sheet, matching: find.text('Done')).first,
+    );
+    await tester.pumpAndSettle();
+    await answer('Tomorrow');
+    await answer('Delete');
+    await answer('Move it to tomorrow');
+    expect(sheet, findsNothing);
+    final todos = {
+      for (final todo in tasks.tasks.single.todos) todo.title: todo,
+    };
+    expect(todos['Done one']!.done, isTrue);
+    expect(todos['Moved one']!.due, addDays(testToday, 1));
+    expect(todos['Last one']!.due, addDays(testToday, 1));
+    expect(todos, isNot(contains('Dropped one')));
+    await tester.tap(find.text('Undo'));
+    await tester.pumpAndSettle();
+    expect(tasks.tasks.single.todos, hasLength(4));
+  });
+
+  testWidgets('finishing a task while catching up closes the sheet first', (
+    tester,
+  ) async {
+    addTask('Family', [Todo.create('Call Mum', due: addDays(testToday, -1))]);
+    await openApp(tester);
+    await tester.tap(find.text('Catch up'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.text('Family is done'), findsOneWidget);
+  });
+
+  testWidgets('messages open the page they are about', (tester) async {
+    addTask('Family', [Todo.create('Call Mum', due: testToday)]);
+    await openApp(tester);
+    await tester.tap(find.text('Tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(TaskCard));
+    await tester.pumpAndSettle();
+    reminders.events.value = (
+      todoId: ReminderService.reportId,
+      action: ReminderAction.open,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('This week').hitTestable(), findsOneWidget);
+    reminders.events.value = (
+      todoId: ReminderService.reviewId,
+      action: ReminderAction.open,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Let’s catch up'), findsOneWidget);
+  });
+
+  testWidgets('tasks can be shown by category', (tester) async {
+    tasks
+      ..addTask(
+        title: 'Get fit',
+        icon: 6,
+        color: 0xFF0B7A75,
+        category: TaskCategory.fitness,
+      )
+      ..addTask(
+        title: 'Pray more',
+        icon: 13,
+        color: 0xFF0B7A75,
+        category: TaskCategory.spirit,
+      );
+    await openApp(tester);
+    await tester.tap(find.text('Tasks'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fitness and health'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TaskCard), findsOneWidget);
+    expect(find.text('Get fit'), findsOneWidget);
   });
 
   testWidgets('plans todos from Today, and undo takes it back', (tester) async {
@@ -271,15 +416,17 @@ void main() {
     await tester.tap(find.text('Create a task'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Tax return');
-    await tester.ensureVisible(find.text('Urgent'));
-    await tester.tap(find.text('Urgent'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Pick for me'));
-    await tester.pumpAndSettle();
+    for (final choice in ['Work and career', 'High', 'Pick for me']) {
+      await tester.ensureVisible(find.text(choice));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(choice));
+      await tester.pumpAndSettle();
+    }
     await tester.tap(find.text('Create task'));
     await tester.pumpAndSettle();
     final task = tasks.tasks.single;
     expect(task.priority, TaskPriority.urgent);
+    expect(task.category, TaskCategory.work);
     expect(task.deadline!.isAfter(testToday), isTrue);
     expect(find.textContaining('Due in'), findsOneWidget);
   });
@@ -335,6 +482,8 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).hitTestable().first,
     );
+    await tester.ensureVisible(find.text('Erase everything'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Erase everything'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Erase'));
@@ -356,9 +505,17 @@ void main() {
             icon: 1,
             color: 0xFF0B7A75,
             deadline: addDays(testToday, 1),
+            category: TaskCategory.learning,
             todos: [
               Todo.create(long, due: testToday, remindAt: 700),
               Todo.create(long),
+              Todo.create('Missed $long', due: addDays(testToday, -1)),
+              Todo.create(
+                'Habit $long',
+                due: testToday,
+                times: [540, 720, 900, 1080, 1200],
+                repeat: Repeat.weekly([1, 2, 4, 6], every: 2),
+              ),
               for (var i = 0; i < 9; i++) Todo.create('$i').completed(testNow),
             ],
           )
@@ -373,8 +530,35 @@ void main() {
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
+      final page = find.byType(Scrollable).hitTestable();
+      await tester.scrollUntilVisible(
+        find.text('Catch up').hitTestable(),
+        200,
+        scrollable: page.first,
+      );
+      await tester.tap(find.text('Catch up'));
+      await tester.pumpAndSettle();
+      expect(find.text('Let’s catch up'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Progress'));
+      await tester.pumpAndSettle();
+      await tester.drag(page.first, const Offset(0, -400));
+      await tester.pumpAndSettle();
+      await tester.drag(page.first, const Offset(0, -4000));
+      await tester.pumpAndSettle();
+      await tester.drag(page.first, const Offset(0, 9000));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('This month'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('This month'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('You'));
       await tester.pumpAndSettle();
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(page.first, const Offset(0, -400));
+        await tester.pumpAndSettle();
+      }
       await tester.tap(find.text('Tasks'));
       await tester.pumpAndSettle();
       await tester.tap(find.byType(FloatingActionButton));

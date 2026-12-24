@@ -27,14 +27,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * A reminder built like a task's stack. A big stone carries the todo, two more
- * are the buttons, and the person's pebble hops on top. [onAnswer] gets what
+ * A reminder built like a task's stack. A big stone carries the todo, two
+ * or three are the buttons, and the person's pebble hops on top. [onAnswer] gets what
  * they chose, or null if they flicked it away.
  */
 @SuppressLint("ViewConstructor")
 class ReminderPopupView(
     context: Context,
-    reminder: Reminder,
+    notice: Notice,
     private val onAnswer: (String?) -> Unit,
 ) : LinearLayout(context) {
     private val density = resources.displayMetrics.density
@@ -44,21 +44,35 @@ class ReminderPopupView(
     private var startY = 0f
 
     private val pebble = HoppingPebble(context)
-    private val message = stone(reminder.color, seed = 3).apply {
+    private val message = stone(notice.color, seed = 3).apply {
         setPadding(dp(30), dp(22), dp(30), dp(28))
         minimumHeight = dp(96)
-        addView(text(reminder.title, 19f, "700Bold", inkOn(reminder.color), lines = 3))
-        addView(text(reminder.body, 14f, "400Regular", inkOn(reminder.color), lines = 1))
+        addView(text(notice.title, 19f, "700Bold", inkOn(notice.color), lines = 3))
+        addView(text(notice.body, 14f, "400Regular", inkOn(notice.color), lines = 1))
         setOnClickListener { answer(ReminderNotification.OPEN) }
     }
     private val buttons = LinearLayout(context).apply {
         clipChildren = false
         clipToPadding = false
-        addView(button("Done", INK, seed = 5, ReminderNotification.DONE), share(0.42f))
-        addView(
-            button("Snooze 10 min", Color.WHITE, seed = 9, ReminderNotification.SNOOZE),
-            share(0.58f),
-        )
+        val choices = buildList {
+            add(button("Done", INK, seed = 5, ReminderNotification.DONE) to 0.42f)
+            if (notice.ask) {
+                add(button("More time", Color.WHITE, 9, ReminderNotification.LATER) to 0.55f)
+                add(button("Tomorrow", Color.WHITE, 6, ReminderNotification.TOMORROW) to 0.56f)
+            } else {
+                add(button("Snooze 10 min", Color.WHITE, 9, ReminderNotification.SNOOZE) to 0.58f)
+            }
+        }
+        // Three don't fit side by side in large text, so they stack up.
+        val stacked = choices.size > 2 && resources.configuration.fontScale > 1.2f
+        orientation = if (stacked) VERTICAL else HORIZONTAL
+        for ((view, share) in choices) {
+            addView(
+                view,
+                if (stacked) LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+                else LayoutParams(0, LayoutParams.MATCH_PARENT, share),
+            )
+        }
     }
 
     init {
@@ -214,8 +228,6 @@ class ReminderPopupView(
         Typeface.DEFAULT_BOLD
     }
 
-    private fun share(weight: Float) = LayoutParams(0, LayoutParams.MATCH_PARENT, weight)
-
     private fun dp(value: Int) = (value * density).roundToInt()
 
     private fun dp(value: Float) = (value * density).roundToInt()
@@ -236,7 +248,7 @@ class ReminderPopupView(
     }
 }
 
-/** The person's pebble, moving like it does on the full-screen reminder. */
+/** The person's pebble, moving like it does on the full-screen notice. */
 private class HoppingPebble(context: Context) : View(context) {
     private val awake: Bitmap = PebbleImages.awake(context)
     private val blinking: Bitmap = PebbleImages.blinking(context)

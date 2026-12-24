@@ -8,10 +8,12 @@ import '../core/material.dart';
 import '../core/theme.dart';
 import '../data/profile.dart';
 import '../data/reminders.dart';
+import '../widgets/catch_up_sheet.dart';
 import '../widgets/complete.dart';
 import '../widgets/pebble.dart';
 import '../widgets/task_sheet.dart';
 import '../widgets/todo_sheet.dart';
+import 'progress_page.dart';
 import 'reminder_page.dart';
 import 'task_page.dart';
 import 'tasks_page.dart';
@@ -91,13 +93,14 @@ class _ShellState extends State<Shell> {
     _nextReminder?.cancel();
     final next = _reminders.supported ? _tasks.nextReminder : null;
     if (next == null) return;
-    final wait = next.todo.reminderTime!.difference(_tasks.now());
+    final (:item, :time) = next;
+    final wait = time.difference(_tasks.now());
     // Timers can't run for months, and coming back to the app resets this.
     if (wait > const Duration(days: 1)) return;
     _nextReminder = Timer(wait, () {
       final state = WidgetsBinding.instance.lifecycleState;
-      if (state == AppLifecycleState.resumed && _tasks.rings(next.task)) {
-        _show(next.todo.id);
+      if (state == AppLifecycleState.resumed && _tasks.rings(item.task)) {
+        _show(item.todo.id);
       }
       _waitForNext();
     });
@@ -110,8 +113,21 @@ class _ShellState extends State<Shell> {
       if (event.action == ReminderAction.open) _show(event.todoId);
       return;
     }
+    if (event.todoId <= ReminderService.reportId) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+    switch (event.todoId) {
+      case ReminderService.cheerId:
+        return _open(0);
+      case ReminderService.reviewId:
+        _open(0);
+        if (_tasks.unfinished.isNotEmpty) showCatchUpSheet(context);
+        return;
+      case ReminderService.reportId:
+        return _open(2);
+    }
     final item = _tasks.itemById(event.todoId);
-    if (item == null || item.todo.done) return;
+    if (item == null || item.todo.settledOn(_tasks.today)) return;
     // Answered from the notification while the reminder was also on screen.
     if (_showing == event.todoId && event.action != ReminderAction.open) {
       Get.back<void>();
@@ -124,6 +140,10 @@ class _ShellState extends State<Shell> {
         completeTodo(navigator, item.task.id, item.todo);
       case ReminderAction.snooze:
         snoozeTodo(navigator, item);
+      case ReminderAction.later:
+        snoozeTodo(navigator, item, minutes: 60);
+      case ReminderAction.tomorrow:
+        moveToTomorrow(navigator, item);
     }
   }
 
@@ -165,10 +185,11 @@ class _ShellState extends State<Shell> {
           children: [
             TodayPage(onNewTask: _addTask),
             TasksPage(onNewTask: _addTask),
+            const ProgressPage(),
             const YouPage(),
           ],
         ),
-        floatingActionButton: _tab == 2
+        floatingActionButton: _tab > 1
             ? null
             : FloatingActionButton.extended(
                 onPressed: _tab == 0 ? _addTodo : _addTask,
@@ -203,6 +224,7 @@ class _ShellState extends State<Shell> {
             for (final (icon, label) in const [
               (Icons.wb_sunny_rounded, 'Today'),
               (Icons.layers_rounded, 'Tasks'),
+              (Icons.bar_chart_rounded, 'Progress'),
               (Icons.face_rounded, 'You'),
             ])
               NavigationDestination(

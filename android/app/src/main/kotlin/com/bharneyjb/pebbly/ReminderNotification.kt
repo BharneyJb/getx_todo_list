@@ -10,12 +10,14 @@ import androidx.core.app.NotificationChannelCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
-/** The notification for a reminder. It makes the sound and the vibration. */
+/** The notification for a notice. It makes the sound and the vibration. */
 object ReminderNotification {
     /** What someone chose, named as in ReminderAction in Dart. */
     const val OPEN = "open"
     const val DONE = "done"
     const val SNOOZE = "snooze"
+    const val LATER = "later"
+    const val TOMORROW = "tomorrow"
 
     /** Nothing yet: the reminder filled the screen by itself. */
     const val RING = "ring"
@@ -24,45 +26,53 @@ object ReminderNotification {
     private const val ID = "todoId"
 
     /**
-     * Shows a reminder. If [quietly] is set, Android's own pop-up stays away
+     * Shows a notice. If [quietly] is set, Android's own pop-up stays away
      * because the app shows something better. The sound is the same.
      */
     // Without permission Android ignores the notification, which is right.
     @SuppressLint("MissingPermission")
-    fun show(context: Context, reminder: Reminder, quietly: Boolean) {
+    fun show(context: Context, notice: Notice, quietly: Boolean) {
         val manager = NotificationManagerCompat.from(context)
-        manager.createNotificationChannel(channel(context, reminder.ring, quietly))
-        val notification = NotificationCompat.Builder(context, channelId(reminder.ring, quietly))
+        val channel = if (notice.message) messages(context)
+        else channel(context, notice.ring, quietly)
+        manager.createNotificationChannel(channel)
+        val notification = NotificationCompat.Builder(context, channel.id)
             .setSmallIcon(R.drawable.ic_notification)
             .setLargeIcon(PebbleImages.awake(context))
-            .setContentTitle(reminder.title)
-            .setContentText(reminder.body)
-            .setColor(reminder.color)
+            .setContentTitle(notice.title)
+            .setContentText(notice.body)
+            .setColor(notice.color)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-            .setContentIntent(pendingIntent(context, reminder.id, OPEN))
+            .setContentIntent(pendingIntent(context, notice.id, OPEN))
             .setDeleteIntent(
                 PendingIntent.getBroadcast(
                     context,
-                    reminder.id,
-                    ReminderReceiver.intent(context, ReminderReceiver.DISMISSED, reminder.id),
+                    notice.id,
+                    ReminderReceiver.intent(context, ReminderReceiver.DISMISSED, notice.id),
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 ),
             )
             .setAutoCancel(true)
-            .addAction(0, "Done", pendingIntent(context, reminder.id, DONE))
-            .addAction(0, "Snooze 10 min", pendingIntent(context, reminder.id, SNOOZE))
             // Older versions of Android have no channels and use these instead.
             .setPriority(
-                if (quietly) NotificationCompat.PRIORITY_DEFAULT
+                if (quietly || notice.message) NotificationCompat.PRIORITY_DEFAULT
                 else NotificationCompat.PRIORITY_MAX,
             )
-            .setSound(sound(context, reminder.ring))
-            .setVibrate(vibration(reminder.ring))
-        if (reminder.ring && !quietly) {
-            notification.setFullScreenIntent(pendingIntent(context, reminder.id, RING), true)
+            .setSound(sound(context, notice.ring))
+            .setVibrate(vibration(notice.ring))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(notice.body))
+        for ((label, action) in when {
+            notice.message -> emptyList()
+            notice.ask -> listOf("Done" to DONE, "More time" to LATER, "Tomorrow" to TOMORROW)
+            else -> listOf("Done" to DONE, "Snooze 10 min" to SNOOZE)
+        }) {
+            notification.addAction(0, label, pendingIntent(context, notice.id, action))
         }
-        manager.notify(reminder.id, notification.build())
+        if (notice.ring && !quietly) {
+            notification.setFullScreenIntent(pendingIntent(context, notice.id, RING), true)
+        }
+        manager.notify(notice.id, notification.build())
     }
 
     fun cancel(context: Context, id: Int) = NotificationManagerCompat.from(context).cancel(id)
@@ -124,6 +134,23 @@ object ReminderNotification {
             )
             .setVibrationEnabled(true)
             .setVibrationPattern(vibration(ring))
+            .build()
+
+    private fun messages(context: Context) =
+        NotificationChannelCompat.Builder(
+            "messages_1",
+            NotificationManagerCompat.IMPORTANCE_DEFAULT,
+        )
+            .setName("Encouragement and reports")
+            .setDescription("A kind word each day, evening check-ins and the weekly report")
+            .setSound(
+                sound(context, ring = false),
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                    .build(),
+            )
+            .setVibrationEnabled(true)
+            .setVibrationPattern(vibration(ring = false))
             .build()
 
     private fun sound(context: Context, ring: Boolean): Uri {

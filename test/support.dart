@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:get/get.dart';
 import 'package:getx_todo_list/app/controllers/profile_controller.dart';
 import 'package:getx_todo_list/app/controllers/task_controller.dart';
+import 'package:getx_todo_list/app/core/material.dart';
+import 'package:getx_todo_list/app/data/alarms.dart';
 import 'package:getx_todo_list/app/data/reminders.dart';
 import 'package:getx_todo_list/app/data/storage.dart';
 import 'package:getx_todo_list/app/data/task.dart';
@@ -27,6 +29,9 @@ class FakeStorage extends StorageService {
 /// Records which todos have a reminder waiting, and whether it will ring.
 class FakeReminders extends ReminderService {
   final scheduled = <int, bool>{};
+
+  /// The last alarms set for each todo or kind of message.
+  final alarms = <int, List<Alarm>>{};
   bool allowed = true;
 
   /// Whether the permissions Android leaves to settings have been given.
@@ -57,13 +62,31 @@ class FakeReminders extends ReminderService {
   Future<void> leaveLockScreen() async {}
 
   @override
-  Future<void> update(Todo todo, Task task, {required bool ring}) async {
-    scheduled.remove(todo.id);
-    if (!todo.done && todo.reminderTime != null) scheduled[todo.id] = ring;
+  Future<void> update(
+    Todo todo,
+    Task task,
+    List<Alarm> alarms, {
+    required bool ring,
+  }) async {
+    scheduled[todo.id] = ring;
+    this.alarms[todo.id] = alarms;
   }
 
   @override
-  Future<void> cancel(int id) async => scheduled.remove(id);
+  Future<void> updateMessages(int id, List<Alarm> alarms, Color color) async =>
+      this.alarms[id] = alarms;
+
+  final silenced = <int>[], cancelled = <int>[];
+
+  @override
+  Future<void> silence(int id) async => silenced.add(id);
+
+  @override
+  Future<void> cancel(int id) async {
+    cancelled.add(id);
+    scheduled.remove(id);
+    alarms.remove(id);
+  }
 
   @override
   Future<void> cancelAll() async => scheduled.clear();

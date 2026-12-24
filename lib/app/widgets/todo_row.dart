@@ -45,7 +45,7 @@ class _TodoRowState extends State<TodoRow> {
     if (_toggling) return;
     setState(() => _toggling = true);
     HapticFeedback.mediumImpact();
-    final completing = !widget.todo.done;
+    final completing = !widget.todo.settledOn(_tasks.today);
     // Taken now because this row may be gone by the time they are used.
     final navigator = Navigator.of(context);
     await Future<void>.delayed(const Duration(milliseconds: 320));
@@ -65,7 +65,7 @@ class _TodoRowState extends State<TodoRow> {
   @override
   Widget build(BuildContext context) {
     final todo = widget.todo;
-    final checked = todo.done != _toggling;
+    final checked = todo.settledOn(_tasks.today) != _toggling;
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: ClipRRect(
@@ -139,7 +139,13 @@ class _TodoRowState extends State<TodoRow> {
     final muted = context.colors.muted;
     final style = context.text.labelMedium!.copyWith(color: muted);
     final due = todo.due;
-    final late = !todo.done && due != null && due.isBefore(_tasks.today);
+    final late = todo.isMissed(_tasks.today);
+    final settled = todo.settledOn(_tasks.today);
+    final snoozedTo = todo.snoozedTo;
+    // The time still to come, if one was asked for.
+    final times = snoozedTo != null && snoozedTo.isAfter(_tasks.now())
+        ? [snoozedTo.hour * 60 + snoozedTo.minute]
+        : todo.times;
     final dueStyle = !late
         ? style
         : style.copyWith(
@@ -167,14 +173,30 @@ class _TodoRowState extends State<TodoRow> {
       if (due != null &&
           !todo.done &&
           !(widget.showTask && due == _tasks.today))
-        Text(describeDay(due, _tasks.today), style: dueStyle),
-      if (todo.remindAt != null && !todo.done)
+        Text(
+          settled
+              ? 'Next: ${describeDay(due, _tasks.today)}'
+              : describeDay(due, _tasks.today),
+          style: dueStyle,
+        ),
+      if (todo.repeat != null)
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.repeat_rounded, size: 15, color: muted),
+            const SizedBox(width: 4),
+            Flexible(child: Text(todo.repeat!.label, style: style)),
+          ],
+        ),
+      if (times.isNotEmpty && !settled)
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(Icons.notifications_rounded, size: 14, color: muted),
             const SizedBox(width: 3),
-            Text(describeTime(todo.remindAt!), style: style),
+            Flexible(
+              child: Text(times.map(describeTime).join(', '), style: style),
+            ),
           ],
         ),
       if (widget.showTask && !todo.done)

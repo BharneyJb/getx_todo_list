@@ -44,9 +44,12 @@ class Planner {
 
   DateTime get _today => dayOf(now);
 
-  /// Whether a todo has no day yet, or has missed it.
+  /// Whether a todo has no day yet, or has missed it. Repeating todos already
+  /// have a plan.
   static bool needsPlan(Todo todo, DateTime today) =>
-      !todo.done && (todo.due == null || todo.due!.isBefore(today));
+      !todo.done &&
+      todo.repeat == null &&
+      (todo.due == null || todo.due!.isBefore(today));
 
   /// Plans every todo in [tasks] that needs it, soonest first.
   List<PlannedTodo> plan(List<Task> tasks) {

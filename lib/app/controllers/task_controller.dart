@@ -3,6 +3,9 @@ import 'package:get/get.dart';
 import '../core/dates.dart';
 import '../data/planner.dart';
 import '../data/profile.dart';
+import '../core/theme.dart';
+import '../data/alarms.dart';
+import '../data/category.dart';
 import '../data/reminders.dart';
 import '../data/storage.dart';
 import '../data/task.dart';
@@ -41,8 +44,16 @@ class TaskController extends GetxController {
       Map<String, int>.from(_storage.readJson(activityKey) ?? const {}),
     );
     syncReminders();
-    ever(tasks, (_) => _storage.writeJson(tasksKey, tasks));
-    ever(activity, (_) => _storage.writeJson(activityKey, activity));
+    ever(tasks, (_) {
+      _storage.writeJson(tasksKey, tasks);
+      _updateMessages();
+    });
+    ever(activity, (_) {
+      _storage.writeJson(activityKey, activity);
+      _updateMessages();
+    });
+    // Reminders depend on the settings people choose.
+    ever(_profile.profile, (_) => syncReminders());
   }
 
   // Reminders
@@ -54,27 +65,74 @@ class TaskController extends GetxController {
     ReminderStyle.chime => false,
   };
 
-  void _remind(Todo todo, Task task) =>
-      _reminders.update(todo, task, ring: rings(task));
+  List<Alarm> _alarms(TodoItem item) => todoAlarms(
+    item.todo,
+    item.task,
+    now: now(),
+    checkIns: _profile.value.checkIns,
+  );
 
-  /// Schedules every reminder again, after something that affects them all.
-  /// Skips past ones, because one of them may be ringing right now.
-  void syncReminders() {
-    for (final (:task, :todo) in _items) {
-      final time = todo.reminderTime;
-      if (!todo.done && time != null && time.isAfter(now())) {
-        _remind(todo, task);
-      }
-    }
+  /// Sets a todo's reminders after it changed, silencing one that's ringing.
+  void _remind(Todo todo, Task task) {
+    _reminders.cancel(todo.id);
+    _schedule((task: task, todo: todo));
   }
 
-  /// The next todo with a reminder still to come.
-  TodoItem? get nextReminder {
-    TodoItem? next;
+  void _schedule(TodoItem item) {
+    final alarms = _alarms(item);
+    if (alarms.isEmpty) return;
+    _reminders.update(item.todo, item.task, alarms, ring: rings(item.task));
+  }
+
+  /// Writes the daily, evening and weekly messages again, because they talk
+  /// about what is done and what is left.
+  void _updateMessages() {
+    final profile = _profile.value;
+    final color = stoneColors[profile.stone];
+    _reminders
+      ..updateMessages(
+        ReminderService.cheerId,
+        profile.onboarded
+            ? cheerAlarms(
+                tasks,
+                profile,
+                now: now(),
+                streak: streak,
+                doneToday: doneOn(today) > 0,
+              )
+            : const [],
+        color,
+      )
+      ..updateMessages(
+        ReminderService.reviewId,
+        reviewAlarms(tasks, profile, now: now()),
+        color,
+      )
+      ..updateMessages(
+        ReminderService.reportId,
+        profile.onboarded
+            ? reportAlarms(profile, now: now(), doneOn: doneOn)
+            : const [],
+        color,
+      );
+  }
+
+  /// Schedules every reminder again, after something that affects them all.
+  /// Leaves alone any that is ringing right now.
+  void syncReminders() {
+    _items.forEach(_schedule);
+    _updateMessages();
+  }
+
+  /// The next reminder still to come, not counting questions.
+  ({TodoItem item, DateTime time})? get nextReminder {
+    ({TodoItem item, DateTime time})? next;
     for (final item in _items) {
-      final time = item.todo.reminderTime;
-      if (item.todo.done || time == null || !time.isAfter(now())) continue;
-      if (next == null || time.isBefore(next.todo.reminderTime!)) next = item;
+      final alarm = _alarms(item).firstWhereOrNull((alarm) => !alarm.ask);
+      if (alarm == null) continue;
+      if (next == null || alarm.time.isBefore(next.time)) {
+        next = (item: item, time: alarm.time);
+      }
     }
     return next;
   }
@@ -82,13 +140,22 @@ class TaskController extends GetxController {
   TodoItem? itemById(int todoId) =>
       _items.firstWhereOrNull((item) => item.todo.id == todoId);
 
-  /// Moves a todo's reminder to [minutes] from now and returns the new time.
+  /// Reminds someone again [minutes] from now, and returns when that is.
   DateTime snooze(TodoItem item, {int minutes = 10}) {
-    final time = now().add(Duration(minutes: minutes));
-    final snoozed = item.todo.plannedFor(time);
-    _replaceTodo(item.task.id, snoozed);
-    _remind(snoozed, item.task);
-    return snoozed.reminderTime!;
+    final later = now().add(Duration(minutes: minutes));
+    final time = dayOf(later)
+        .add(Duration(hours: later.hour, minutes: later.minute));
+    _save(item.task, item.todo.snoozed(time));
+    return time;
+  }
+
+  /// Moves a todo to another day, keeping the times of its reminders.
+  void moveTo(TodoItem item, DateTime day) =>
+      _save(item.task, item.todo.movedTo(day));
+
+  void _save(Task task, Todo todo) {
+    _replaceTodo(task.id, todo);
+    _remind(todo, task);
   }
 
   // Planning
@@ -104,9 +171,7 @@ class TaskController extends GetxController {
   void Function() applyPlan(List<PlannedTodo> plan) {
     final before = [for (final item in plan) (item.task.id, item.todo)];
     for (final (:task, :todo, :time) in plan) {
-      final planned = todo.plannedFor(time);
-      _replaceTodo(task.id, planned);
-      _remind(planned, task);
+      _save(task, todo.plannedFor(time));
     }
     return () {
       for (final (taskId, todo) in before) {
@@ -114,8 +179,7 @@ class TaskController extends GetxController {
         // Leaves alone anything done or deleted since.
         final current = itemById(todo.id)?.todo;
         if (task == null || current == null || current.done) continue;
-        _replaceTodo(taskId, todo);
-        _remind(todo, task);
+        _save(task, todo);
       }
     };
   }
@@ -131,6 +195,7 @@ class TaskController extends GetxController {
     List<Todo> todos = const [],
     DateTime? deadline,
     TaskPriority priority = TaskPriority.normal,
+    TaskCategory? category,
   }) {
     final task = Task(
       id: newId(),
@@ -140,8 +205,12 @@ class TaskController extends GetxController {
       todos: todos,
       deadline: deadline,
       priority: priority,
+      category: category,
     );
     tasks.add(task);
+    for (final todo in todos) {
+      _remind(todo, task);
+    }
     return task;
   }
 
@@ -152,6 +221,7 @@ class TaskController extends GetxController {
     required int color,
     required DateTime? deadline,
     required TaskPriority priority,
+    required TaskCategory? category,
   }) {
     _change(
       id,
@@ -163,6 +233,7 @@ class TaskController extends GetxController {
         todos: task.todos,
         deadline: deadline,
         priority: priority,
+        category: category,
       ),
     );
     // Reminders show the task's name and may ring differently now.
@@ -216,13 +287,21 @@ class TaskController extends GetxController {
     return true;
   }
 
+  /// Marks a todo as done, or as not done if it was. A repeating todo moves on
+  /// to its next day, or back.
   void toggleTodo(int taskId, Todo todo) {
     final task = taskById(taskId);
     if (task == null) return;
-    final toggled = todo.completed(todo.done ? null : now());
-    _count(dayKey(toggled.doneAt ?? todo.doneAt!), toggled.done ? 1 : -1);
-    _replaceTodo(taskId, toggled);
-    _remind(toggled, task);
+    if (todo.settledOn(today)) {
+      _count(dayKey(todo.doneAt ?? todo.doneDays.last), -1);
+      _save(task, todo.done ? todo.completed(null) : todo.movedBack());
+    } else {
+      _count(dayKey(now()), 1);
+      _save(
+        task,
+        todo.repeat == null ? todo.completed(now()) : todo.movedOn(now()),
+      );
+    }
   }
 
   /// Deletes a todo and returns a function that brings it back.
@@ -250,7 +329,7 @@ class TaskController extends GetxController {
   List<TodoItem> _open(bool Function(DateTime? due) test) {
     final pressing = Task.mostPressingFirst(today);
     return _items
-        .where((item) => !item.todo.done && test(item.todo.due))
+        .where((item) => !item.todo.settledOn(today) && test(item.todo.due))
         .toList()
       ..sort((a, b) {
         final byDay = (a.todo.due ?? today).compareTo(b.todo.due ?? today);
@@ -264,19 +343,54 @@ class TaskController extends GetxController {
 
   List<TodoItem> get overdue =>
       _open((due) => due != null && due.isBefore(today));
+
+  /// Missed todos, and the ones still left today.
+  List<TodoItem> get unfinished => [...overdue, ...dueToday];
   List<TodoItem> get dueToday => _open((due) => due == today);
   List<TodoItem> get upcoming =>
       _open((due) => due != null && due.isAfter(today));
   List<TodoItem> get anytime => _open((due) => due == null);
 
-  List<TodoItem> get doneToday => _items.where((item) {
-    final doneAt = item.todo.doneAt;
-    return doneAt != null && dayOf(doneAt) == today;
-  }).toList();
+  List<TodoItem> get doneToday => _items
+      .where((item) => item.todo.settledOn(today) && item.todo.wasDoneOn(today))
+      .toList();
+
+  /// Every todo that repeats.
+  List<TodoItem> get habits =>
+      _items.where((item) => item.todo.repeat != null).toList();
 
   // Progress
 
   int doneOn(DateTime day) => activity[dayKey(day)] ?? 0;
+
+  int doneBetween(DateTime first, DateTime last) {
+    var total = 0;
+    for (var day = first; !day.isAfter(last); day = addDays(day, 1)) {
+      total += doneOn(day);
+    }
+    return total;
+  }
+
+  /// How many todos were done in each category between two days. Todos whose
+  /// task has since been deleted, or never had a category, are under null.
+  Map<TaskCategory?, int> categoriesBetween(DateTime first, DateTime last) {
+    bool within(DateTime day) => !day.isBefore(first) && !day.isAfter(last);
+    final totals = <TaskCategory?, int>{};
+    for (final (:task, :todo) in _items) {
+      final days = [
+        if (todo.doneAt != null) dayOf(todo.doneAt!),
+        ...todo.doneDays,
+      ].where(within).length;
+      if (days > 0 && task.category != null) {
+        totals.update(task.category, (n) => n + days, ifAbsent: () => days);
+      }
+    }
+    final rest =
+        doneBetween(first, last) -
+        totals.values.fold<int>(0, (sum, n) => sum + n);
+    if (rest > 0) totals[null] = rest;
+    return totals;
+  }
 
   int get totalDone => activity.values.fold(0, (sum, n) => sum + n);
 

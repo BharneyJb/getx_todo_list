@@ -154,7 +154,7 @@ class _PlanSheetState extends State<_PlanSheet> {
               Text('Here’s a plan', style: context.text.headlineMedium),
               const SizedBox(height: 6),
               Text(
-                'Urgent tasks go first and deadlines are kept. Tap a time to '
+                'High priority goes first and deadlines are kept. Tap a time to '
                 'change it, or untick what you don’t want.',
                 style: context.text.bodyLarge!.copyWith(
                   color: context.colors.muted,

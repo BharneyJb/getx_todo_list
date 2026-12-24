@@ -5,6 +5,7 @@ import '../core/dates.dart';
 import '../core/icons.dart';
 import '../core/material.dart';
 import '../core/theme.dart';
+import '../data/category.dart';
 import '../data/task.dart';
 import 'choice.dart';
 import 'color_picker.dart';
@@ -38,6 +39,7 @@ class _TaskSheetState extends State<_TaskSheet> {
       : Color(widget.task!.color);
   late DateTime? _deadline = widget.task?.deadline;
   late TaskPriority _priority = widget.task?.priority ?? TaskPriority.normal;
+  late TaskCategory? _category = widget.task?.category;
   String? _error;
 
   @override
@@ -63,6 +65,7 @@ class _TaskSheetState extends State<_TaskSheet> {
             color: color,
             deadline: _deadline,
             priority: _priority,
+            category: _category,
           )
           .id;
     } else {
@@ -74,10 +77,18 @@ class _TaskSheetState extends State<_TaskSheet> {
         color: color,
         deadline: _deadline,
         priority: _priority,
+        category: _category,
       );
     }
     Navigator.pop(context, id);
   }
+
+  /// Picks a category, or none if it was picked already. A new task also gets
+  /// its icon.
+  void _pickCategory(TaskCategory category) => setState(() {
+    _category = _category == category ? null : category;
+    if (widget.task == null && _category != null) _icon = category.icon;
+  });
 
   Future<void> _pickDeadline() async {
     final today = _tasks.today;
@@ -138,6 +149,22 @@ class _TaskSheetState extends State<_TaskSheet> {
           ),
         ),
         const SizedBox(height: 24),
+        Text('Category', style: context.text.titleMedium),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final category in TaskCategory.values)
+              Choice(
+                label: category.label,
+                icon: iconFor(category.icon),
+                selected: _category == category,
+                onTap: () => _pickCategory(category),
+              ),
+          ],
+        ),
+        const SizedBox(height: 24),
         Text('Finish by', style: context.text.titleMedium),
         const SizedBox(height: 10),
         Wrap(
@@ -168,16 +195,16 @@ class _TaskSheetState extends State<_TaskSheet> {
           ],
         ),
         const SizedBox(height: 24),
-        Text('How urgent is it?', style: context.text.titleMedium),
+        Text('Priority', style: context.text.titleMedium),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
             for (final (priority, label) in const [
-              (TaskPriority.relaxed, 'No rush'),
-              (TaskPriority.normal, 'Normal'),
-              (TaskPriority.urgent, 'Urgent'),
+              (TaskPriority.relaxed, 'Low'),
+              (TaskPriority.normal, 'Medium'),
+              (TaskPriority.urgent, 'High'),
             ])
               Choice(
                 label: label,
