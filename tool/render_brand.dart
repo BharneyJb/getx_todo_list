@@ -1,6 +1,7 @@
 // Draws the app icon, splash and notification images from the same code that
 // draws pebbles in the app. After changing how they look, run:
 //   flutter test tool/render_brand.dart
+// It needs ffmpeg.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -10,6 +11,7 @@ import 'package:getx_todo_list/app/core/theme.dart';
 import 'package:getx_todo_list/app/widgets/pebble.dart';
 
 const res = 'android/app/src/main/res';
+const iosAssets = 'ios/Runner/Assets.xcassets';
 const densities = {
   'mdpi': 1.0,
   'hdpi': 1.5,
@@ -107,6 +109,30 @@ void main() {
         (canvas) => drawSilhouette(canvas, 24, 22),
       );
     }
+    for (final scale in const [1.0, 2.0, 3.0]) {
+      final suffix = scale == 1 ? '' : '@${scale.round()}x';
+      await save(
+        '$iosAssets/LaunchImage.imageset/LaunchImage$suffix.png',
+        const Size(150, 150),
+        scale,
+        (canvas) => drawPebble(canvas, 150, 140),
+      );
+    }
+    // An iPhone rounds the corners itself and makes every other size.
+    const icon = '$iosAssets/AppIcon.appiconset/Icon-App-1024x1024@1x.png';
+    await save(icon, const Size(1024, 1024), 1, (canvas) {
+      canvas.drawPaint(Paint()..color = background);
+      drawPebble(canvas, 1024, 700);
+    });
+    // The App Store refuses icons that could be see-through.
+    const opaque = 'build/icon.png';
+    Directory('build').createSync();
+    final result = Process.runSync('ffmpeg', [
+      ...['-y', '-loglevel', 'error', '-i', icon],
+      ...['-pix_fmt', 'rgb24', opaque],
+    ]);
+    if (result.exitCode != 0) throw Exception(result.stderr);
+    File(opaque).renameSync(icon);
     await save('store/graphics/icon-512.png', const Size(512, 512), 1, (
       canvas,
     ) {

@@ -1,0 +1,91 @@
+# Builds the iPhone app on one of GitHub's Macs, and runs it in a simulator.
+name: iPhone
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.4
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each has its own version of iOS.
+        mac: [xcode-27, macos-26]
+    runs-on: ${{ matrix.mac }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      # The first start takes many minutes, so it goes on during the other steps.
+      - name: Start a simulator
+        run: |
+          phone=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          devices = json.load(sys.stdin)["devices"]
+          phones = [d for r in sorted(devices) if "iOS" in r for d in devices[r] if re.fullmatch(r"iPhone \d+", d["name"])]
+          print(phones[-1]["udid"])')
+          xcrun simctl boot "$phone"
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+
+      - name: Install Flutter
+        run: |
+          git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Check and test the Dart code
+        run: |
+          flutter pub get
+          flutter analyze
+          flutter test
+
+      - name: Build for an iPhone, without signing
+        run: flutter build ios --release --no-codesign
+
+      - name: Test reminders in a simulator
+        run: |
+          flutter build ios --simulator --debug
+          mkdir -p "$RUNNER_TEMP/screenshots"
+          xcrun simctl bootstatus "$PHONE"
+          set -o pipefail
+          TEST_RUNNER_SCREENSHOTS="$RUNNER_TEMP/screenshots" xcodebuild test \
+            -workspace ios/Runner.xcworkspace -scheme Runner \
+            -destination "id=$PHONE" -parallel-testing-enabled NO 2>&1 |
+            tee "$RUNNER_TEMP/screenshots/test.log" |
+            grep -E "Test Case|error:|Element subtree|label: |TEST "
+
+      - name: Show what the app logged
+        if: always()
+        run: |
+          data=$(xcrun simctl get_app_container "$PHONE" com.bharneyjb.pebbly data)
+          ls -la "$data/Library" "$data/tmp" || true
+          xcrun simctl spawn "$PHONE" log show --last 15m --style compact --predicate \
+            'subsystem == "com.bharneyjb.pebbly" OR (eventMessage CONTAINS[c] "attachment" AND eventMessage CONTAINS "pebbly")' |
+            cut -c1-400 | tail -80
+
+      # Small copies in the log, for reading where artifacts can't be downloaded.
+      - name: Show the screenshots
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/screenshots"
+          for picture in *.png; do
+            sips -Z 900 -s format jpeg -s formatOptions 55 "$picture" --out small.jpg > /dev/null
+            echo "PICTURE $picture $(base64 -i small.jpg | tr -d '\n')"
+          done
+          rm -f small.jpg
+
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: iphone-screenshots-${{ matrix.mac }}
+          path: ${{ runner.temp }}/screenshots

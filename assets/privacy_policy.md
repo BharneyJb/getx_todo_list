@@ -1,6 +1,6 @@
 # Privacy policy
 
-Last updated: 24 December 2026
+Last updated: 25 December 2026
 
 Pebbly does not collect, share or sell any personal data.
 
@@ -10,16 +10,16 @@ Your name, tasks, todos, reminders, progress and preferences are saved on your p
 
 ## Backups
 
-If backups are turned on in your phone's settings, Android may include the app's data in your own Google account backup. Google's privacy policy covers that copy.
+If backups are turned on in your phone's settings, your phone may include the app's data in your own backup: Google account on Android, iCloud on iPhone. Google's or Apple's privacy policy covers that copy.
 
 ## Notifications
 
-If you set a reminder, the app asks to send you notifications. Reminders are scheduled on your phone. The app may also ask to ring at the exact time and to show a reminder over your lock screen or other apps, where the todo's name can be seen. It can't see what is in those apps. You can turn them off at any time in your phone's settings.
+If you set a reminder, the app asks to send you notifications. Reminders are scheduled on your phone. On Android, the app may also ask to ring at the exact time and to show a reminder over your lock screen or other apps, where the todo's name can be seen. It can't see what is in those apps. You can turn them off at any time in your phone's settings.
 
 ## Deleting your data
 
-Choose "Erase everything" on the You screen, or uninstall the app. If you use Android backup, you can delete that copy in your Google account.
+Choose "Erase everything" on the You screen, or uninstall the app. If you use phone backups, you can delete that copy in your Google account or iCloud settings.
 
 ## Changes and contact
 
-If this policy changes, the new version will appear here with a new date. For questions, use the contact address on the app's Google Play page.
+If this policy changes, the new version will appear here with a new date. For questions, use the contact address on the app's store page.
