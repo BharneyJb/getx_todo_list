@@ -26,9 +26,9 @@ jobs:
       - name: Start a simulator
         run: |
           phone=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
+          import json, re, sys
           devices = json.load(sys.stdin)["devices"]
-          phones = [d for r in sorted(devices) if "iOS" in r for d in devices[r] if d["name"].startswith("iPhone")]
+          phones = [d for r in sorted(devices) if "iOS" in r for d in devices[r] if re.fullmatch(r"iPhone \d+", d["name"])]
           print(phones[-1]["udid"])')
           xcrun simctl boot "$phone"
           echo "PHONE=$phone" >> "$GITHUB_ENV"
