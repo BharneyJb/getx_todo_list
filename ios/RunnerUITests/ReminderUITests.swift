@@ -29,6 +29,7 @@ final class ReminderUITests: XCTestCase {
     shoot("3-reminder-settings")
     XCUIDevice.shared.press(.home)
     let banner = arrived()
+    sleep(1)  // It slides in.
     shoot("4-notification")
     banner.tap()
     XCTAssertTrue(find("Snooze 10 min", in: app).waitForExistence(timeout: 20))

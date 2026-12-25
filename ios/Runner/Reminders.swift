@@ -1,4 +1,5 @@
 import Flutter
+import os
 import UIKit
 import UserNotifications
 
@@ -14,6 +15,7 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
   /// What someone last chose on a reminder, until the app asks for it.
   private var choice: [String: Any]?
 
+  private let log = Logger(subsystem: "com.bharneyjb.pebbly", category: "reminders")
   private var updating = false
   private var changedWhileUpdating = false
 
@@ -147,7 +149,10 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
     let group = DispatchGroup()
     for notice in notices where waiting[notice.identifier] != version(notice) {
       group.enter()
-      center.add(request(notice)) { _ in group.leave() }
+      center.add(request(notice)) { error in
+        if let error { self.log.error("Not added: \(error, privacy: .public)") }
+        group.leave()
+      }
     }
     group.notify(queue: .main) {
       self.updating = false
@@ -203,9 +208,13 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
   }
 
   private func savePebble(_ image: Data) {
-    guard image != (try? Data(contentsOf: pebbleFile)),
-      (try? image.write(to: pebbleFile, options: .atomic)) != nil
-    else { return }
+    guard image != (try? Data(contentsOf: pebbleFile)) else { return }
+    do {
+      try image.write(to: pebbleFile, options: .atomic)
+    } catch {
+      log.error("Pebble not saved: \(error, privacy: .public)")
+      return
+    }
     saved.set(saved.integer(forKey: "pebble") + 1, forKey: "pebble")
     update()
   }
@@ -214,8 +223,13 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
   private func pebbleAttachment() -> UNNotificationAttachment? {
     let copy = FileManager.default.temporaryDirectory
       .appendingPathComponent(UUID().uuidString + ".png")
-    guard (try? FileManager.default.copyItem(at: pebbleFile, to: copy)) != nil else { return nil }
-    return try? UNNotificationAttachment(identifier: "pebble", url: copy)
+    do {
+      try FileManager.default.copyItem(at: pebbleFile, to: copy)
+      return try UNNotificationAttachment(identifier: "pebble", url: copy)
+    } catch {
+      log.error("No pebble for a reminder: \(error, privacy: .public)")
+      return nil
+    }
   }
 
   // MARK: Arriving
