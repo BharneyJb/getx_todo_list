@@ -34,6 +34,7 @@ final class ReminderUITests: XCTestCase {
     XCTAssertTrue(find("Snooze 10 min", in: app).waitForExistence(timeout: 20))
     shoot("5-reminder")
     tap("Not now")
+    tap("All set")
 
     openReminderSettings()
     tap("Send me a test reminder")
@@ -44,7 +45,12 @@ final class ReminderUITests: XCTestCase {
   }
 
   private func openReminderSettings() {
-    tap("You")
+    // Flutter adds which tab it is on a second line.
+    let tab = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label == %@ OR label BEGINSWITH %@", "You", "You\n"))
+      .firstMatch
+    XCTAssertTrue(tab.waitForExistence(timeout: 30), "No You tab\n\(app.debugDescription)")
+    tab.tap()
     let link = find("Make them hard to miss", in: app)
     for _ in 0..<8 where !(link.exists && link.isHittable) { app.swipeUp() }
     link.tap()

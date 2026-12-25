@@ -20,7 +20,18 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
+
+      # The first start takes many minutes, so it goes on during the other steps.
+      - name: Start a simulator
+        run: |
+          phone=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          phones = [d for r in sorted(devices) if "iOS" in r for d in devices[r] if d["name"].startswith("iPhone")]
+          print(phones[-1]["udid"])')
+          xcrun simctl boot "$phone"
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
 
       - name: Install Flutter
         run: |
@@ -40,18 +51,26 @@ jobs:
         run: |
           flutter build ios --simulator --debug
           mkdir -p "$RUNNER_TEMP/screenshots"
-          phone=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
-          devices = json.load(sys.stdin)["devices"]
-          phones = [d for r in sorted(devices) if "iOS" in r for d in devices[r] if d["name"].startswith("iPhone")]
-          print(phones[-1]["udid"])')
-          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl bootstatus "$PHONE"
+          set -o pipefail
           TEST_RUNNER_SCREENSHOTS="$RUNNER_TEMP/screenshots" xcodebuild test \
             -workspace ios/Runner.xcworkspace -scheme Runner \
-            -destination "id=$phone" -resultBundlePath "$RUNNER_TEMP/result.xcresult" \
-            -parallel-testing-enabled NO -quiet
+            -destination "id=$PHONE" -parallel-testing-enabled NO 2>&1 |
+            tee "$RUNNER_TEMP/screenshots/test.log" |
+            grep -E "Test Case|error:|Element subtree|label: |TEST "
 
-      - uses: actions/upload-artifact@v4
+      # Small copies in the log, for reading where artifacts can't be downloaded.
+      - name: Show the screenshots
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/screenshots"
+          for picture in *.png; do
+            sips -Z 900 -s format jpeg -s formatOptions 55 "$picture" --out small.jpg > /dev/null
+            echo "PICTURE $picture $(base64 -i small.jpg | tr -d '\n')"
+          done
+          rm -f small.jpg
+
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
           name: iphone-screenshots
