@@ -72,8 +72,8 @@ jobs:
           # Where the iPhone keeps the pictures it was given for notifications.
           find "${data%/Containers/*}/Library/UserNotifications" -type f -exec ls -la {} + || true
           xcrun simctl spawn "$PHONE" log show --last 15m --style compact --predicate \
-            'subsystem == "com.bharneyjb.pebbly" OR (process IN {"SpringBoard", "usernotificationsd"} AND eventMessage CONTAINS[c] "attachment")' |
-            cut -c1-900 | tail -80
+            'subsystem == "com.bharneyjb.pebbly" OR (process IN {"SpringBoard", "usernotificationsd"} AND eventMessage CONTAINS[c] "thumbnail")' |
+            cut -c1-1500 | tail -80
 
       # Finds out if the simulator can make a thumbnail of the pebble, or of any
       # picture, which is how a notification shows it.

@@ -54,6 +54,8 @@ final class ReminderUITests: XCTestCase {
     tab.tap()
     let link = find("Make them hard to miss", in: app)
     for _ in 0..<8 where !(link.exists && link.isHittable) { app.swipeUp() }
+    // A tap while the page is still moving only stops it.
+    sleep(1)
     link.tap()
   }
 

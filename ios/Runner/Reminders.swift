@@ -227,9 +227,29 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
   }
 
   /// The iPhone takes the file away, so every notification needs its own.
+  private var photos = 0
   private func pebbleAttachment() -> UNNotificationAttachment? {
     let copy = FileManager.default.temporaryDirectory
       .appendingPathComponent(UUID().uuidString + ".png")
+    #if targetEnvironment(simulator)
+      // For finding out why the simulator doesn't show the picture: every other
+      // one is a plain photo.
+      photos += 1
+      if photos % 2 == 0 {
+        let photo = copy.deletingPathExtension().appendingPathExtension("jpg")
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let size = CGSize(width: 400, height: 400)
+        let square = UIGraphicsImageRenderer(size: size, format: format).image {
+          UIColor.red.setFill()
+          $0.fill(CGRect(origin: .zero, size: size))
+          UIColor(white: CGFloat(photos % 10) / 10, alpha: 1).setFill()
+          $0.fill(CGRect(x: 0, y: 0, width: 100, height: 100))
+        }
+        try? square.jpegData(compressionQuality: 0.9)?.write(to: photo)
+        return try? UNNotificationAttachment(identifier: "photo", url: photo)
+      }
+    #endif
     do {
       try FileManager.default.copyItem(at: pebbleFile, to: copy)
       return try UNNotificationAttachment(identifier: "pebble", url: copy)
