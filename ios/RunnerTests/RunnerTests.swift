@@ -1,12 +1,57 @@
-import Flutter
-import UIKit
 import XCTest
 
-class RunnerTests: XCTestCase {
+@testable import Runner
 
-  func testExample() {
-    // If you add code to the Runner application, consider adding tests here.
-    // See https://developer.apple.com/documentation/xctest for more information about using XCTest.
+final class ReminderPlanTests: XCTestCase {
+  private let now = Date(timeIntervalSince1970: 1000)
+
+  private func reminder(
+    _ id: Int, at seconds: [Int], ring: Bool = true, ask: Bool = false, message: Bool = false
+  ) -> Reminder {
+    Reminder(
+      id: id, ring: ring, message: message,
+      alarms: seconds.map { Alarm(time: $0 * 1000, title: "Call Mum", body: "", ask: ask) })
   }
 
+  func testLeavesOutThePastAndPutsTheSoonestFirst() {
+    let notices = ReminderPlan.notices(
+      for: [reminder(10, at: [900, 3000]), reminder(20, at: [2000])], after: now)
+    XCTAssertEqual(notices.map(\.identifier), ["20-2000000", "10-3000000"])
+  }
+
+  func testQuestionsDontRing() {
+    let notices = ReminderPlan.notices(
+      for: [
+        reminder(10, at: [2000]), reminder(20, at: [3000], ask: true),
+        reminder(30, at: [4000], ring: false, message: true),
+      ], after: now)
+    XCTAssertEqual(notices.map(\.kind), [.todo, .ask, .message])
+    XCTAssertEqual(notices.map(\.ring), [true, false, false])
+  }
+
+  func testAsksToBeOpenedWhenThereIsNoRoomForMore() {
+    let full = ReminderPlan.notices(for: [reminder(10, at: Array(2000..<2064))], after: now)
+    XCTAssertEqual(full.count, 64)
+    XCTAssertEqual(Set(full.map(\.id)), [10])
+
+    let over = ReminderPlan.notices(for: [reminder(10, at: Array(2000..<2100))], after: now)
+    XCTAssertEqual(over.count, 64)
+    XCTAssertEqual(over.last?.id, ReminderPlan.refillId)
+    XCTAssertEqual(over.last?.time, 2_063_000)
+  }
+
+  func testReadsWhatTheAppSends() {
+    let sent: [String: Any] = [
+      "id": 10, "kind": "todo", "color": 0, "ring": true,
+      "alarms": [["time": 2_000_000, "title": "Call Mum", "body": "", "ask": false]],
+    ]
+    XCTAssertEqual(Reminder(sent), reminder(10, at: [2000]))
+    XCTAssertNil(Reminder(["id": 10]))
+  }
+
+  func testTheSoundsAreInTheApp() {
+    for name in ["pebble_ring", "pebble_chime"] {
+      XCTAssertNotNil(Bundle.main.url(forResource: name, withExtension: "wav"))
+    }
+  }
 }

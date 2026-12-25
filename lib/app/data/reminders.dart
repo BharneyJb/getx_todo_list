@@ -14,22 +14,29 @@ typedef ReminderEvent = ({int todoId, ReminderAction action});
 
 /// Reminds people of todos with a sound, a vibration and the person's own
 /// pebble: on top of other apps, or on the whole screen if the phone is locked.
-/// The Kotlin code next to MainActivity does the work, because reminders have
-/// to arrive while the app is closed.
+/// An iPhone only allows a notification, with the pebble as its picture.
+/// The Kotlin code next to MainActivity and the Swift code next to AppDelegate
+/// do the work, because reminders have to arrive while the app is closed.
 class ReminderService extends GetxService {
   /// Stands in for a todo's id in the reminder people can try out.
   static const testId = 1;
 
   /// These stand in for a todo's id in messages about everything at once.
   static const cheerId = 2, reviewId = 3, reportId = 4;
+  // 5 is taken by ReminderPlan.refillId in Swift.
 
   static const _phone = MethodChannel('pebbly/reminders');
 
   /// The latest reminder to be answered or to open the app.
   final events = Rxn<ReminderEvent>();
 
-  bool get supported =>
+  bool get supported => _onAndroid || onIPhone;
+
+  static bool get _onAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static bool get onIPhone =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
   Future<ReminderService> init() async {
     if (!supported) return this;
@@ -53,34 +60,43 @@ class ReminderService extends GetxService {
 
   // Permissions
 
-  Future<bool> _allows(String question) async =>
-      !supported || (await _phone.invokeMethod<bool>(question) ?? false);
+  /// Asks the phone, or says yes if the question isn't [on] this kind of phone.
+  Future<bool> _allows(String question, {required bool on}) async =>
+      !on || (await _phone.invokeMethod<bool>(question) ?? false);
 
   Future<void> _tell(String method, [Object? arguments]) async {
     if (supported) await _phone.invokeMethod<void>(method, arguments);
   }
 
   /// Asks to send notifications. Returns false if the person says no.
-  Future<bool> requestPermission() => _allows('requestPermission');
+  Future<bool> requestPermission() =>
+      _allows('requestPermission', on: supported);
 
   /// Whether reminders can arrive to the minute.
-  Future<bool> canBeExact() => _allows('canBeExact');
+  Future<bool> canBeExact() => _allows('canBeExact', on: _onAndroid);
 
   Future<void> requestExact() => _tell('requestExact');
 
   /// Whether reminders can fill the lock screen.
-  Future<bool> canFillScreen() => _allows('canFillScreen');
+  Future<bool> canFillScreen() => _allows('canFillScreen', on: _onAndroid);
 
   Future<void> requestFillScreen() => _tell('requestFillScreen');
 
   /// Whether the pebble can pop up on top of other apps. If not, reminders use
   /// the phone's standard pop-up, which can't be redesigned.
-  Future<bool> canPopUp() => _allows('canPopUp');
+  Future<bool> canPopUp() => _allows('canPopUp', on: _onAndroid);
 
   Future<void> requestPopUp() => _tell('requestPopUp');
 
+  /// Whether an iPhone keeps a reminder on screen until it's answered.
+  Future<bool> canStay() => _allows('canStay', on: onIPhone);
+
+  Future<void> requestStay() => _tell('requestStay');
+
   /// Puts the lock screen back on top once a reminder has been answered.
-  Future<void> leaveLockScreen() => _tell('leaveLockScreen');
+  Future<void> leaveLockScreen() async {
+    if (_onAndroid) await _tell('leaveLockScreen');
+  }
 
   // Scheduling
 
