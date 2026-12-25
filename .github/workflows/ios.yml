@@ -17,7 +17,12 @@ env:
 
 jobs:
   build:
-    runs-on: xcode-27
+    strategy:
+      fail-fast: false
+      matrix:
+        # Each has its own version of iOS.
+        mac: [xcode-27, macos-26]
+    runs-on: ${{ matrix.mac }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
@@ -82,5 +87,5 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: iphone-screenshots
+          name: iphone-screenshots-${{ matrix.mac }}
           path: ${{ runner.temp }}/screenshots

@@ -131,8 +131,15 @@ final class Reminders: NSObject, UNUserNotificationCenterDelegate {
       return
     }
     updating = true
-    center.getPendingNotificationRequests { pending in
-      DispatchQueue.main.async { self.replace(pending) }
+    center.getNotificationSettings { settings in
+      // It refuses them all until someone allows notifications.
+      guard ![.notDetermined, .denied].contains(settings.authorizationStatus) else {
+        DispatchQueue.main.async { self.updating = false }
+        return
+      }
+      self.center.getPendingNotificationRequests { pending in
+        DispatchQueue.main.async { self.replace(pending) }
+      }
     }
   }
 
