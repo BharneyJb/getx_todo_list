@@ -73,7 +73,49 @@ jobs:
           find "${data%/Containers/*}/Library/UserNotifications" -type f -exec ls -la {} + || true
           xcrun simctl spawn "$PHONE" log show --last 15m --style compact --predicate \
             'subsystem == "com.bharneyjb.pebbly" OR (process IN {"SpringBoard", "usernotificationsd"} AND eventMessage CONTAINS[c] "attachment")' |
-            cut -c1-400 | tail -80
+            cut -c1-900 | tail -80
+
+      # Finds out if the simulator can make a thumbnail of the pebble, or of any
+      # picture, which is how a notification shows it.
+      - name: Try a thumbnail of the pebble
+        if: always()
+        run: |
+          data=$(xcrun simctl get_app_container "$PHONE" com.bharneyjb.pebbly data)
+          app=$(xcrun simctl get_app_container "$PHONE" com.bharneyjb.pebbly app)
+          cd "$RUNNER_TEMP"
+          cat > thumbnail.swift <<'SWIFT'
+          import Foundation
+          import QuickLookThumbnailing
+          import UIKit
+
+          let folder = FileManager.default.temporaryDirectory
+          let plain = folder.appendingPathComponent("plain.jpg")
+          let format = UIGraphicsImageRendererFormat()
+          format.scale = 1
+          let size = CGSize(width: 300, height: 300)
+          let square = UIGraphicsImageRenderer(size: size, format: format).image {
+            UIColor.orange.setFill()
+            $0.fill(CGRect(origin: .zero, size: size))
+          }
+          try square.jpegData(compressionQuality: 0.9)!.write(to: plain)
+          for file in [plain] + CommandLine.arguments.dropFirst().map(URL.init(fileURLWithPath:)) {
+            let done = DispatchSemaphore(value: 0)
+            QLThumbnailGenerator.shared.generateBestRepresentation(
+              for: .init(
+                fileAt: file, size: CGSize(width: 60, height: 60), scale: 3,
+                representationTypes: .thumbnail)
+            ) { thumbnail, error in
+              print("THUMBNAIL", file.lastPathComponent, thumbnail?.cgImage.width ?? 0, error ?? "ok")
+              done.signal()
+            }
+            if done.wait(timeout: .now() + 30) == .timedOut { print("THUMBNAIL timed out", file) }
+          }
+          SWIFT
+          sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
+          swiftc -sdk "$sdk" -target arm64-apple-ios18.0-simulator thumbnail.swift -o thumbnail
+          xcrun simctl spawn "$PHONE" "$PWD/thumbnail" "$data/Library/pebble.png" "$app"/AppIcon*.png || true
+          sips -g all "$data/Library/pebble.png"
+          echo "PICTURE pebble.png $(base64 -i "$data/Library/pebble.png" | tr -d '\n')"
 
       # Small copies in the log, for reading where artifacts can't be downloaded.
       - name: Show the screenshots
