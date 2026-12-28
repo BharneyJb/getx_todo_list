@@ -21,6 +21,7 @@
 		B99FD08B5BC666B873C1274B /* ReminderPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = C748BBFA84EECB7ACD4ABA9F /* ReminderPlan.swift */; };
 		D0D1D08B5BC666B873C1274B /* Device.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0D1BBFA84EECB7ACD4ABA9F /* Device.swift */; };
 		D0D2D08B5BC666B873C1274B /* VoiceNotes.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0D2BBFA84EECB7ACD4ABA9F /* VoiceNotes.swift */; };
+		D0D3D08B5BC666B873C1274B /* Transcriber.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0D3BBFA84EECB7ACD4ABA9F /* Transcriber.swift */; };
 		D56BF47C73D5902733343A54 /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE94A9C18552E89900F1ACBE /* Reminders.swift */; };
 		DBC926684478C97234FAEEA8 /* ReminderUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6A4DA7CA3FEC9D64D5B592 /* ReminderUITests.swift */; };
 /* End PBXBuildFile section */
@@ -81,6 +82,7 @@
 		C748BBFA84EECB7ACD4ABA9F /* ReminderPlan.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReminderPlan.swift; sourceTree = "<group>"; };
 		D0D1BBFA84EECB7ACD4ABA9F /* Device.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Device.swift; sourceTree = "<group>"; };
 		D0D2BBFA84EECB7ACD4ABA9F /* VoiceNotes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = VoiceNotes.swift; sourceTree = "<group>"; };
+		D0D3BBFA84EECB7ACD4ABA9F /* Transcriber.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Transcriber.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -160,6 +162,7 @@
 				C748BBFA84EECB7ACD4ABA9F /* ReminderPlan.swift */,
 				D0D1BBFA84EECB7ACD4ABA9F /* Device.swift */,
 				D0D2BBFA84EECB7ACD4ABA9F /* VoiceNotes.swift */,
+				D0D3BBFA84EECB7ACD4ABA9F /* Transcriber.swift */,
 				ACA20A984E8F7062C25C821F /* Sounds */,
 			);
 			path = Runner;
@@ -383,6 +386,7 @@
 				B99FD08B5BC666B873C1274B /* ReminderPlan.swift in Sources */,
 				D0D1D08B5BC666B873C1274B /* Device.swift in Sources */,
 				D0D2D08B5BC666B873C1274B /* VoiceNotes.swift in Sources */,
+				D0D3D08B5BC666B873C1274B /* Transcriber.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

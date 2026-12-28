@@ -22,7 +22,7 @@ final class ReminderUITests: XCTestCase {
 
     openReminderSettings()
     tap("Send me a test reminder")
-    let allow = phone.buttons["Allow"]
+    let allow = phone.buttons["Allow"].firstMatch
     XCTAssertTrue(allow.waitForExistence(timeout: 20))
     allow.tap()
     sleep(1)
@@ -68,7 +68,7 @@ final class ReminderUITests: XCTestCase {
     cancel.tap()
 
     tap("Link a calendar")
-    let allow = phone.buttons["Allow Full Access"]
+    let allow = phone.buttons["Allow Full Access"].firstMatch
     if allow.waitForExistence(timeout: 10) { allow.tap() }
     // Only calendars that the app was allowed to read are listed.
     let choose = find("Link it", in: app)
@@ -99,7 +99,7 @@ final class ReminderUITests: XCTestCase {
       find("Listen", in: app).waitForExistence(timeout: 60), "Never ended\n\(app.debugDescription)")
 
     tap("Record a voice note")
-    let microphone = phone.buttons["Allow"]
+    let microphone = phone.buttons["Allow"].firstMatch
     if microphone.waitForExistence(timeout: 10) { microphone.tap() }
     XCTAssertTrue(
       find("Stop and save", in: app).waitForExistence(timeout: 20),
