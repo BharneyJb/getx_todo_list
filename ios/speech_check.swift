@@ -1,4 +1,5 @@
 import Foundation
+import Speech
 
 /// Runs the app's Transcriber on a Mac, which has the same speech recognition as
 /// an iPhone:
@@ -10,6 +11,9 @@ import Foundation
 enum SpeechCheck {
   static func main() async {
     let arguments = CommandLine.arguments
+    print("This Mac has SpeechTranscriber: \(SpeechTranscriber.isAvailable)")
+    print("Its languages here: \(await SpeechTranscriber.installedLocales)")
+    print("DictationTranscriber's: \(await DictationTranscriber.installedLocales)")
     do {
       let text = try await Transcriber.transcribe(URL(fileURLWithPath: arguments[1]))
       print("Wrote down: \(text)")

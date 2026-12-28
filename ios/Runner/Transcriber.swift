@@ -53,6 +53,7 @@ enum Transcriber {
         try await request.downloadAndInstall()
       }
     } catch {
+      NSLog("Couldn't fetch the language: %@", String(describing: error))
       throw Problem.language
     }
     let analyzer = SpeechAnalyzer(modules: [module])
