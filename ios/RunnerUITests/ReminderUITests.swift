@@ -97,6 +97,21 @@ final class ReminderUITests: XCTestCase {
     // It says when it's done.
     XCTAssertTrue(
       find("Listen", in: app).waitForExistence(timeout: 60), "Never ended\n\(app.debugDescription)")
+
+    tap("Record a voice note")
+    let microphone = phone.buttons["Allow"]
+    if microphone.waitForExistence(timeout: 10) { microphone.tap() }
+    XCTAssertTrue(
+      find("Stop and save", in: app).waitForExistence(timeout: 20),
+      "Not recording\n\(app.debugDescription)")
+    sleep(3)
+    shoot("10-recording")
+    tap("Stop and save")
+    XCTAssertTrue(
+      find("Play voice note", in: app).waitForExistence(timeout: 20),
+      "Not saved\n\(app.debugDescription)")
+    sleep(2)
+    shoot("11-voice-note")
   }
 
   private func openReminderSettings() {

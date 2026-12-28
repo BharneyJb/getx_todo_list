@@ -51,6 +51,10 @@
 	<string>Pebbly turns events from the calendars you link into todos with reminders. It never changes them.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>Pebbly turns events from the calendars you link into todos with reminders. It never changes them.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Pebbly records the voice notes you make and keeps them on this iPhone.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Pebbly has your iPhone write down your voice notes.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

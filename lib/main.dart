@@ -6,6 +6,7 @@ import 'app/controllers/calendar_controller.dart';
 import 'app/controllers/profile_controller.dart';
 import 'app/controllers/reader.dart';
 import 'app/controllers/task_controller.dart';
+import 'app/controllers/voice_controller.dart';
 import 'app/core/material.dart';
 import 'app/core/theme.dart';
 import 'app/data/device.dart';
@@ -30,6 +31,7 @@ Future<void> main() async {
   Get.put(TaskController());
   Get.put(CalendarController());
   Get.put(Reader());
+  Get.put(VoiceController());
   runApp(const PebblyApp());
 }
 

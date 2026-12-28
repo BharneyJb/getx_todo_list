@@ -9,7 +9,7 @@ Finish big things one small step at a time. Pebbly is a Flutter app for Android 
 
 A task can have a deadline, a priority and a category, and the most pressing tasks come first. A todo can repeat daily, weekly or monthly, with reminders at the times you choose. **Plan it for me** picks days and times for todos that don't have one. Reminders ring for about half a minute, or chime once if you prefer. On Android they fill the screen if the phone is locked, and your pebble hops on top of a small stack of stones if you're using another app. On an iPhone they are notifications with your pebble as the picture, because iOS doesn't let apps do either. An hour later, a check-in asks if the todo is done, needs more time or should move to tomorrow.
 
-A todo can hold notes, with links and `**bold**` words, and your phone can read them aloud. Todos can also come from somewhere else, through **Import** on the Tasks screen:
+A todo can hold notes, with links and `**bold**` words, and your phone can read them aloud. Voice notes are recorded in the app and written down by the phone's own speech recognition, which needs Android 13 or later on Android. The words go into the todo's notes, and a voice note recorded on the Today screen becomes a todo of its own. Todos can also come from somewhere else, through **Import** on the Tasks screen:
 
 - **Link a calendar** on the phone, or only its events with certain words in the title. They become todos with reminders, and changes follow whenever you open the app.
 - **Choose a file**: a calendar (`.ics`), a table (`.csv`) or plain text. You can also open one with Pebbly from another app.
@@ -53,8 +53,8 @@ To build a version people can try in a browser, run `tool/build_demo.sh`. It ope
 - `lib/app/data`: what gets saved, plus storage, reminders and the planner
 - `lib/app/controllers`: the rules for tasks, todos, streaks and the profile
 - `lib/app/pages` and `lib/app/widgets`: the screens and what they're made of
-- `android/app/src/main/kotlin`: delivers reminders while the app is closed, with its own pop-up, and reads files, calendars and notes
-- `ios/Runner`: gives an iPhone its next 64 reminders, which is all it holds for an app. The rest follow when the app is opened. `Device.swift` reads files, calendars and notes
+- `android/app/src/main/kotlin`: delivers reminders while the app is closed, with its own pop-up, and handles files, calendars, speech and voice notes
+- `ios/Runner`: gives an iPhone its next 64 reminders, which is all it holds for an app. The rest follow when the app is opened. `Device.swift` handles files, calendars and speech, and `VoiceNotes.swift` voice notes
 - `tool/render_brand.dart`: draws the icon, splash and notification images
 - `tool/make_sounds.py`: makes the two reminder sounds
 

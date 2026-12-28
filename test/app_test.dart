@@ -146,7 +146,7 @@ void main() {
   testWidgets('adds a todo with a reminder from Today', (tester) async {
     addTask('Family');
     await openApp(tester);
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byType(FloatingActionButton).last);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Call Mum');
     await tester.tap(find.text('Remind me'));
@@ -170,7 +170,7 @@ void main() {
     addTask('Family');
     reminders.allowed = false;
     await openApp(tester);
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byType(FloatingActionButton).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remind me'));
     await tester.pumpAndSettle();
@@ -186,7 +186,7 @@ void main() {
     addTask('Family');
     reminders.fullAccess = false;
     await openApp(tester);
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byType(FloatingActionButton).last);
     await tester.pumpAndSettle();
     for (final (label, times) in [
       ('Remind me', findsOneWidget),
@@ -207,7 +207,7 @@ void main() {
     addTask('Family');
     reminders.fullAccess = false;
     await openApp(tester);
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byType(FloatingActionButton).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remind me'));
     await tester.pumpAndSettle();
@@ -282,7 +282,7 @@ void main() {
   testWidgets('a todo can repeat on chosen days', (tester) async {
     addTask('Family');
     await openApp(tester);
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byType(FloatingActionButton).last);
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'Call Mum');
     await tester.scrollUntilVisible(
@@ -549,7 +549,7 @@ void main() {
         addTask('Task $i');
       }
       await openApp(tester, size: size, textScale: scale);
-      await tester.tap(find.byType(FloatingActionButton));
+      await tester.tap(find.byType(FloatingActionButton).last);
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -584,7 +584,7 @@ void main() {
       }
       await tester.tap(find.text('Tasks'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(FloatingActionButton));
+      await tester.tap(find.byType(FloatingActionButton).last);
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -841,6 +841,100 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Some notes'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Voice notes', () {
+    testWidgets('from Today become todos named after what was said', (
+      tester,
+    ) async {
+      device.words = 'Ask about firewalls. They came up twice.';
+      await openApp(tester);
+      await tester.tap(find.byTooltip('Record a voice note'));
+      await tester.pumpAndSettle();
+      expect(device.recording, isNotNull);
+      await tester.tap(find.text('Stop and save'));
+      await tester.pumpAndSettle();
+      expect(device.recording, isNull);
+      final task = tasks.tasks.single;
+      final todo = task.todos.single;
+      expect(task.title, 'Voice notes');
+      expect(todo.title, 'Ask about firewalls');
+      expect(todo.notes, device.words);
+      expect(todo.voiceNotes.single.written, isTrue);
+      expect(find.text('Voice note, 1:05'), findsOneWidget);
+      expect(Todo.fromJson(jsonDecode(jsonEncode(todo))), todo);
+
+      await tester.tap(find.byTooltip('Play voice note'));
+      await tester.pumpAndSettle();
+      expect(device.playing, todo.voiceNotes.single.file);
+      device.voice.add((news: VoiceNews.played, level: 0));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Play voice note'), findsOneWidget);
+    });
+
+    testWidgets('can be tried again, deleted and brought back', (tester) async {
+      device.problem = 'network';
+      final task = tasks.addTask(
+        title: 'Class',
+        icon: 7,
+        color: stoneColors[1].toARGB32(),
+        todos: [Todo.create('Read', due: testToday)],
+      );
+      Todo todo() => tasks.taskById(task.id)!.todos.single;
+      await openApp(tester);
+      await tester.tap(find.text('Read'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).at(1), 'Page 4');
+      await tester.tap(find.text('Add a voice note'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Stop and save'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('needs the internet'), findsOneWidget);
+      expect(todo().notes, 'Page 4');
+
+      device
+        ..problem = null
+        ..words = 'And page 5';
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect((todo().title, todo().notes), ('Read', 'Page 4\n\nAnd page 5'));
+
+      await tester.tap(find.byTooltip('Delete voice note'));
+      await tester.pumpAndSettle();
+      expect(todo().voiceNotes, isEmpty);
+      expect(device.kept, isEmpty);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(todo().voiceNotes, hasLength(1));
+
+      tasks = launch(storage, device: device);
+      expect(device.kept, [todo().voiceNotes.single.file]);
+    });
+
+    testWidgets('can be thrown away, or ended by the phone', (tester) async {
+      await openApp(tester, textScale: 2);
+      await tester.tap(find.byTooltip('Record a voice note'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Throw it away'));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks, isEmpty);
+
+      await tester.tap(find.byTooltip('Record a voice note'));
+      await tester.pumpAndSettle();
+      device.voice.add((news: VoiceNews.cutOff, level: 0));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks.single.todos.single.title, startsWith('Voice note, '));
+      expect(find.textContaining('didn’t hear any words'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('need the microphone', (tester) async {
+      device.microphoneAllowed = false;
+      await openApp(tester);
+      await tester.tap(find.byTooltip('Record a voice note'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('use the microphone'), findsOneWidget);
     });
   });
 }

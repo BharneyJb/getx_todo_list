@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import '../controllers/profile_controller.dart';
 import '../controllers/reader.dart';
 import '../controllers/task_controller.dart';
+import '../controllers/voice_controller.dart';
 import '../core/dates.dart';
 import '../core/icons.dart';
 import '../core/material.dart';
@@ -12,14 +13,20 @@ import '../core/theme.dart';
 import '../data/device.dart';
 import '../data/note_text.dart';
 import '../data/todo.dart';
+import '../data/voice_note.dart';
 import '../widgets/complete.dart';
 import '../widgets/messages.dart';
+import '../widgets/record_sheet.dart';
 import '../widgets/todo_sheet.dart';
+import '../widgets/voice_note_tile.dart';
 
-/// A todo's notes, to read or to listen to.
+/// A todo's notes and voice notes, to read or to listen to.
 class NotePage extends StatefulWidget {
   final int todoId;
-  const NotePage({super.key, required this.todoId});
+
+  /// Whether to start on a new voice note straight away.
+  final bool record;
+  const NotePage({super.key, required this.todoId, this.record = false});
 
   @override
   State<NotePage> createState() => _NotePageState();
@@ -31,6 +38,7 @@ class _NotePageState extends State<NotePage> {
   final _tasks = Get.find<TaskController>();
   final _profile = Get.find<ProfileController>();
   final _reader = Get.find<Reader>();
+  final _voice = Get.find<VoiceController>();
   final _links = <TapGestureRecognizer>[];
 
   /// One for each part that can be read aloud, to scroll along with it.
@@ -43,6 +51,9 @@ class _NotePageState extends State<NotePage> {
   @override
   void initState() {
     super.initState();
+    if (widget.record) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _record());
+    }
     _follow = ever(_reader.part, (part) {
       final place = _parts[part]?.currentContext;
       if (place == null || !mounted) return;
@@ -60,6 +71,7 @@ class _NotePageState extends State<NotePage> {
   void dispose() {
     _follow.dispose();
     _reader.stop();
+    _voice.stopPlaying();
     _forgetLinks();
     super.dispose();
   }
@@ -80,6 +92,7 @@ class _NotePageState extends State<NotePage> {
 
   Future<void> _listen(Todo todo) async {
     if (_reader.part.value != null) return _reader.pause();
+    await _voice.stopPlaying();
     final reading = await _reader.play(
       _spoken(todo),
       speed: _profile.value.readingSpeed,
@@ -101,10 +114,24 @@ class _NotePageState extends State<NotePage> {
     if (_reader.part.value != null) _reader.play(_spoken(todo), speed: next);
   }
 
+  Future<void> _record() async {
+    if (mounted) await recordVoiceNote(context, todoId: widget.todoId);
+  }
+
   void _done(TodoItem item) {
     HapticFeedback.mediumImpact();
     final navigator = Navigator.of(context)..pop();
     completeTodo(navigator, item.task.id, item.todo);
+  }
+
+  /// Its words stay in the notes.
+  void _deleteVoice(int todoId, VoiceNote note) {
+    _voice.remove(todoId, note);
+    showMessage(
+      context,
+      'Voice note deleted',
+      undo: () => _voice.restore(todoId, note),
+    );
   }
 
   Future<void> _edit(TodoItem item) {
@@ -137,6 +164,12 @@ class _NotePageState extends State<NotePage> {
         backgroundColor: context.colors.ground,
         surfaceTintColor: Colors.transparent,
         actions: [
+          if (_voice.supported)
+            IconButton(
+              onPressed: _record,
+              tooltip: 'Record a voice note',
+              icon: const Icon(Icons.mic_rounded),
+            ),
           IconButton(
             onPressed: () => _edit(item),
             tooltip: 'Edit todo',
@@ -185,6 +218,14 @@ class _NotePageState extends State<NotePage> {
                     ),
                   ),
                   ..._notes(todo, part, color),
+                  if (todo.voiceNotes.isNotEmpty) const SizedBox(height: 20),
+                  for (final note in todo.voiceNotes)
+                    VoiceNoteTile(
+                      key: ValueKey(note.file),
+                      todoId: todo.id,
+                      note: note,
+                      onDelete: () => _deleteVoice(todo.id, note),
+                    ),
                 ],
               ),
             ),

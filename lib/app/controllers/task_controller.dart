@@ -188,6 +188,10 @@ class TaskController extends GetxController {
 
   Task? taskById(int id) => tasks.firstWhereOrNull((task) => task.id == id);
 
+  /// The next colour along, so that neighbours differ.
+  int get nextColor =>
+      stoneColors[(tasks.length + 1) % stoneColors.length].toARGB32();
+
   Task addTask({
     required String title,
     required int icon,

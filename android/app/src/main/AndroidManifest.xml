@@ -11,6 +11,9 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <!-- Asked for when someone links a calendar. It's only ever read. -->
     <uses-permission android:name="android.permission.READ_CALENDAR"/>
+    <!-- Asked for when someone records their first voice note. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <application
         android:label="Pebbly"
         android:name="${applicationName}"
@@ -87,6 +90,10 @@
         <!-- The voice that reads notes aloud. -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
+        <!-- The phone's speech recognition, which writes down voice notes. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
         </intent>
     </queries>
 </manifest>

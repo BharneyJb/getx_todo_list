@@ -14,6 +14,7 @@ import '../widgets/catch_up_sheet.dart';
 import '../widgets/complete.dart';
 import '../widgets/import_sheet.dart';
 import '../widgets/pebble.dart';
+import '../widgets/record_sheet.dart';
 import '../widgets/task_sheet.dart';
 import '../widgets/todo_sheet.dart';
 import 'progress_page.dart';
@@ -206,21 +207,40 @@ class _ShellState extends State<Shell> {
         ),
         floatingActionButton: _tab > 1
             ? null
-            : FloatingActionButton.extended(
-                onPressed: _tab == 0 ? _addTodo : _addTask,
-                backgroundColor: colors.ink,
-                foregroundColor: colors.ground,
-                elevation: 2,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                icon: const Icon(Icons.add_rounded),
-                label: Text(
-                  _tab == 0 ? 'Todo' : 'Task',
-                  style: context.text.labelLarge!.copyWith(
-                    color: colors.ground,
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 10,
+                children: [
+                  if (_tab == 0 && _device.supported)
+                    FloatingActionButton(
+                      heroTag: 'voice',
+                      onPressed: () => recordVoiceNote(context),
+                      tooltip: 'Record a voice note',
+                      backgroundColor: colors.surface,
+                      foregroundColor: colors.ink,
+                      elevation: 2,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Icon(Icons.mic_rounded),
+                    ),
+                  FloatingActionButton.extended(
+                    onPressed: _tab == 0 ? _addTodo : _addTask,
+                    backgroundColor: colors.ink,
+                    foregroundColor: colors.ground,
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    icon: const Icon(Icons.add_rounded),
+                    label: Text(
+                      _tab == 0 ? 'Todo' : 'Task',
+                      style: context.text.labelLarge!.copyWith(
+                        color: colors.ground,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab,

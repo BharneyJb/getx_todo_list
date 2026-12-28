@@ -4,6 +4,7 @@ import 'package:equatable/equatable.dart';
 
 import '../core/dates.dart';
 import 'repeat.dart';
+import 'voice_note.dart';
 
 final _random = Random();
 
@@ -45,6 +46,9 @@ class Todo extends Equatable {
   /// there's nothing to do.
   final DateTime? restingUntil;
 
+  /// Oldest first.
+  final List<VoiceNote> voiceNotes;
+
   const Todo({
     required this.id,
     required this.title,
@@ -56,6 +60,7 @@ class Todo extends Equatable {
     this.doneAt,
     this.doneDays = const [],
     this.restingUntil,
+    this.voiceNotes = const [],
   });
 
   factory Todo.create(
@@ -84,6 +89,7 @@ class Todo extends Equatable {
     DateTime? Function()? doneAt,
     List<DateTime>? doneDays,
     DateTime? Function()? restingUntil,
+    List<VoiceNote>? voiceNotes,
   }) => Todo(
     id: id,
     title: title ?? this.title,
@@ -95,6 +101,7 @@ class Todo extends Equatable {
     doneAt: doneAt == null ? this.doneAt : doneAt(),
     doneDays: doneDays ?? this.doneDays,
     restingUntil: restingUntil == null ? this.restingUntil : restingUntil(),
+    voiceNotes: voiceNotes ?? this.voiceNotes,
   );
 
   bool get done => doneAt != null;
@@ -154,6 +161,13 @@ class Todo extends Equatable {
     restingUntil: due == this.due && repeat == this.repeat ? null : () => null,
   );
 
+  /// The same todo with other voice notes, or with what was said in one.
+  Todo withVoice({
+    String? title,
+    String? notes,
+    required List<VoiceNote> voiceNotes,
+  }) => _copy(title: title, notes: notes, voiceNotes: voiceNotes);
+
   /// The same todo on another day.
   Todo movedTo(DateTime day) =>
       _copy(due: () => day, snoozedTo: () => null, restingUntil: () => null);
@@ -190,6 +204,10 @@ class Todo extends Equatable {
         for (final day in json['doneDays'] ?? const []) DateTime.parse(day),
       ],
       restingUntil: date('restingUntil'),
+      voiceNotes: [
+        for (final note in json['voiceNotes'] ?? const [])
+          VoiceNote.fromJson(note),
+      ],
     );
   }
 
@@ -206,6 +224,7 @@ class Todo extends Equatable {
     if (doneDays.isNotEmpty)
       'doneDays': [for (final day in doneDays) dayKey(day)],
     if (restingUntil != null) 'restingUntil': dayKey(restingUntil!),
+    if (voiceNotes.isNotEmpty) 'voiceNotes': voiceNotes,
   };
 
   @override
@@ -220,5 +239,6 @@ class Todo extends Equatable {
     doneAt,
     doneDays,
     restingUntil,
+    voiceNotes,
   ];
 }

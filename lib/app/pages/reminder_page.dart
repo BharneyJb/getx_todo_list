@@ -196,7 +196,9 @@ class _ReminderPageState extends State<ReminderPage>
                             ),
                           ),
                           const SizedBox(height: 6),
-                          if (item != null && item.todo.notes.isNotEmpty)
+                          if (item != null &&
+                              (item.todo.notes.isNotEmpty ||
+                                  item.todo.voiceNotes.isNotEmpty))
                             TextButton.icon(
                               style: TextButton.styleFrom(foregroundColor: ink),
                               onPressed: _readNotes,

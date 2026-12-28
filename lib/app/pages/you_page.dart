@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import '../controllers/calendar_controller.dart';
 import '../controllers/profile_controller.dart';
 import '../controllers/task_controller.dart';
+import '../controllers/voice_controller.dart';
 import '../core/dates.dart';
 import '../core/material.dart';
 import '../core/theme.dart';
@@ -32,6 +33,7 @@ class YouPage extends StatelessWidget {
     if (!sure) return;
     Get.find<CalendarController>().links.clear();
     Get.find<TaskController>().eraseEverything();
+    Get.find<VoiceController>().tidy();
     // Without a finished profile, the app goes back to the welcome screens.
     Get.find<ProfileController>().save(const Profile());
   }

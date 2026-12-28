@@ -96,7 +96,7 @@ class _TodoRowState extends State<TodoRow> {
                 ),
                 Expanded(
                   child: InkWell(
-                    onTap: () => todo.notes.isEmpty
+                    onTap: () => todo.notes.isEmpty && todo.voiceNotes.isEmpty
                         ? showTodoSheet(
                             context,
                             taskId: widget.task.id,
@@ -210,6 +210,13 @@ class _TodoRowState extends State<TodoRow> {
             const SizedBox(width: 4),
             Flexible(child: Text('Notes', style: style)),
           ],
+        ),
+      if (todo.voiceNotes.isNotEmpty)
+        Icon(
+          Icons.mic_rounded,
+          size: 15,
+          color: muted,
+          semanticLabel: 'Has a voice note',
         ),
       if (widget.showTask && !todo.done)
         ?UrgencyBadge.of(widget.task, _tasks.today, onlyPressing: true),

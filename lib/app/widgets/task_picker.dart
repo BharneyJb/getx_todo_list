@@ -32,8 +32,7 @@ class TaskTarget {
       .addTask(
         title: name.text.trim(),
         icon: _bookIcon,
-        color: stoneColors[(_tasks.tasks.length + 1) % stoneColors.length]
-            .toARGB32(),
+        color: _tasks.nextColor,
         todos: todos,
       )
       .id;

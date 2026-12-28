@@ -14,6 +14,7 @@ import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Events
 import android.provider.CalendarContract.Instances
 import android.provider.OpenableColumns
+import android.view.WindowManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -22,17 +23,18 @@ import java.time.Instant
 import java.time.ZoneOffset
 import kotlin.concurrent.thread
 
-/** Gives the app files, the phone's calendars and a voice. */
+/** Gives the app files, the phone's calendars, a voice and an ear. */
 class Device(private val activity: Activity, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "pebbly/device")
         .apply { setMethodCallHandler(::handle) }
     private val voice = Voice(activity) { method, about -> channel.invokeMethod(method, about) }
+    private val notes = VoiceNotes(activity) { method, about -> channel.invokeMethod(method, about) }
 
     /** Waits for someone to choose a file. */
     private var fileResult: MethodChannel.Result? = null
 
-    /** Waits for someone to answer the calendar permission. */
-    private var calendarResult: MethodChannel.Result? = null
+    /** Each waits for someone to answer the question with that number. */
+    private val questions = mutableMapOf<Int, MethodChannel.Result>()
 
     init {
         SharedFile.listener = { channel.invokeMethod("shared", null) }
@@ -42,6 +44,7 @@ class Device(private val activity: Activity, messenger: BinaryMessenger) {
         SharedFile.listener = null
         channel.setMethodCallHandler(null)
         voice.close()
+        notes.close()
     }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -58,7 +61,7 @@ class Device(private val activity: Activity, messenger: BinaryMessenger) {
                 }
                 result.success(null)
             }
-            "requestCalendars" -> requestCalendars(result)
+            "requestCalendars" -> ask(Manifest.permission.READ_CALENDAR, ASK_CALENDARS, result)
             "calendars" -> result.success(
                 if (canReadCalendars()) PhoneCalendars.all(activity) else null,
             )
@@ -81,6 +84,34 @@ class Device(private val activity: Activity, messenger: BinaryMessenger) {
             ) { result.success(it) }
             "stopSpeaking" -> {
                 voice.stop()
+                result.success(null)
+            }
+            "requestMicrophone" -> ask(Manifest.permission.RECORD_AUDIO, ASK_MICROPHONE, result)
+            "startRecording" -> {
+                val started = notes.start(call.arguments as String)
+                keepAwake(started)
+                result.success(started)
+            }
+            "stopRecording" -> {
+                keepAwake(false)
+                result.success(notes.stop())
+            }
+            "playRecording" -> result.success(notes.play(call.arguments as String))
+            "stopPlaying" -> {
+                notes.stopPlaying()
+                result.success(null)
+            }
+            "transcribe" ->
+                Transcriber(activity).transcribe(notes.file(call.arguments as String)) { words, problem ->
+                    if (words != null) {
+                        result.success(words)
+                    } else {
+                        result.error(problem ?: "failed", null, null)
+                    }
+                }
+            "keepRecordings" -> {
+                @Suppress("UNCHECKED_CAST")
+                notes.keep(call.arguments as List<String>)
                 result.success(null)
             }
             else -> result.notImplemented()
@@ -126,32 +157,38 @@ class Device(private val activity: Activity, messenger: BinaryMessenger) {
         }
     }
 
-    // Calendars
+    // Permissions
 
-    private fun canReadCalendars() =
-        activity.checkSelfPermission(Manifest.permission.READ_CALENDAR) ==
-            PackageManager.PERMISSION_GRANTED
+    private fun allows(permission: String) =
+        activity.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
-    private fun requestCalendars(result: MethodChannel.Result) {
-        if (canReadCalendars()) {
+    private fun canReadCalendars() = allows(Manifest.permission.READ_CALENDAR)
+
+    private fun ask(permission: String, question: Int, result: MethodChannel.Result) {
+        if (allows(permission)) {
             result.success(true)
             return
         }
-        calendarResult?.success(false)
-        calendarResult = result
-        activity.requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), ASK_CALENDARS)
+        questions.put(question, result)?.success(false)
+        activity.requestPermissions(arrayOf(permission), question)
     }
 
-    fun onRequestPermissionsResult(requestCode: Int) {
-        if (requestCode != ASK_CALENDARS) return
-        calendarResult?.success(canReadCalendars())
-        calendarResult = null
+    fun onRequestPermissionsResult(question: Int, answers: IntArray) {
+        questions.remove(question)
+            ?.success(answers.firstOrNull() == PackageManager.PERMISSION_GRANTED)
+    }
+
+    /** Android stops the microphone when the screen goes off. */
+    private fun keepAwake(on: Boolean) {
+        val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+        if (on) activity.window.addFlags(flag) else activity.window.clearFlags(flag)
     }
 
     private companion object {
         // MainActivity has 1.
         const val PICK_FILE = 2
         const val ASK_CALENDARS = 3
+        const val ASK_MICROPHONE = 4
     }
 }
 

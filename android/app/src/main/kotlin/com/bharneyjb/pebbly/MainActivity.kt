@@ -190,7 +190,7 @@ class MainActivity : FlutterActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        device?.onRequestPermissionsResult(requestCode)
+        device?.onRequestPermissionsResult(requestCode, grantResults)
         if (requestCode != PERMISSION_REQUEST) return
         permissionResult?.success(
             grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED,
@@ -220,7 +220,7 @@ class MainActivity : FlutterActivity() {
         var inUse = false
             private set
 
-        // Device has 2 and 3.
+        // Device has 2, 3 and 4.
         private const val PERMISSION_REQUEST = 1
     }
 }

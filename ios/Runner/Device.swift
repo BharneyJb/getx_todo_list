@@ -4,13 +4,14 @@ import Flutter
 import UIKit
 import UniformTypeIdentifiers
 
-/// Gives the app files, the phone's calendars and a voice.
+/// Gives the app files, the phone's calendars, a voice and an ear.
 final class Device: NSObject {
   static let shared = Device()
 
   private var channel: FlutterMethodChannel?
   private let calendars = EKEventStore()
   private let voice = Voice()
+  private let notes = VoiceNotes()
 
   /// Waits for someone to choose a file.
   private var fileResult: FlutterResult?
@@ -22,6 +23,9 @@ final class Device: NSObject {
     channel = FlutterMethodChannel(name: "pebbly/device", binaryMessenger: messenger)
     channel?.setMethodCallHandler { [unowned self] call, result in
       handle(call, result)
+    }
+    notes.tell = { [unowned self] news, about in
+      channel?.invokeMethod(news, arguments: about)
     }
     voice.tell = { [unowned self] news, about in
       channel?.invokeMethod(news, arguments: about)
@@ -60,6 +64,34 @@ final class Device: NSObject {
       result(true)
     case "stopSpeaking":
       voice.stop()
+      result(nil)
+    case "requestMicrophone":
+      AVAudioSession.sharedInstance().requestRecordPermission { allowed in
+        DispatchQueue.main.async { result(allowed) }
+      }
+    case "startRecording":
+      result(notes.start(call.arguments as! String))
+    case "stopRecording":
+      result(notes.stop())
+    case "playRecording":
+      result(notes.play(call.arguments as! String))
+    case "stopPlaying":
+      notes.stopPlaying()
+      result(nil)
+    case "transcribe":
+      let file = notes.file(call.arguments as! String)
+      Task { @MainActor in
+        do {
+          result(try await Transcriber.transcribe(file))
+        } catch {
+          let problem = error as? Transcriber.Problem ?? .failed
+          result(
+            FlutterError(
+              code: problem.rawValue, message: error.localizedDescription, details: nil))
+        }
+      }
+    case "keepRecordings":
+      notes.keep(call.arguments as! [String])
       result(nil)
     default:
       result(FlutterMethodNotImplemented)

@@ -24,6 +24,10 @@ typedef CalendarEvent = ({
 /// another app. The native code sends these names.
 enum SpeechNews { speaking, spoken, stopped }
 
+/// How loud it is while recording, a recording that the phone ended, or one that
+/// has been played to the end.
+enum VoiceNews { level, cutOff, played }
+
 /// The parts of the phone that files, calendars and speech come from. Device.kt
 /// and Device.swift do the work.
 class DeviceService extends GetxService {
@@ -37,6 +41,12 @@ class DeviceService extends GetxService {
   final speech =
       StreamController<({int run, SpeechNews news, int? part})>.broadcast();
 
+  final voice = StreamController<({VoiceNews news, double level})>.broadcast();
+
+  /// Whether a recording goes on while the app is out of sight.
+  static bool get recordsInBackground =>
+      defaultTargetPlatform == TargetPlatform.iOS;
+
   bool get supported =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.android ||
@@ -48,6 +58,11 @@ class DeviceService extends GetxService {
       switch (call.method) {
         case 'shared':
           await _takeShared();
+        case 'level' || 'cutOff' || 'played':
+          voice.add((
+            news: VoiceNews.values.byName(call.method),
+            level: call.arguments is num ? call.arguments.toDouble() : 0,
+          ));
         default:
           final news = SpeechNews.values.asNameMap()[call.method];
           final about = call.arguments;
@@ -146,5 +161,33 @@ class DeviceService extends GetxService {
 
   Future<void> stopSpeaking() async {
     if (supported) await _phone.invokeMethod<void>('stopSpeaking');
+  }
+
+  // Voice notes
+
+  Future<bool> requestMicrophone() async =>
+      await _phone.invokeMethod<bool>('requestMicrophone') ?? false;
+
+  Future<bool> startRecording(String file) async =>
+      await _phone.invokeMethod<bool>('startRecording', file) ?? false;
+
+  /// Ends the recording. Returns its length in seconds, or null if there is
+  /// nothing worth keeping.
+  Future<double?> stopRecording() =>
+      _phone.invokeMethod<double>('stopRecording');
+
+  Future<bool> playRecording(String file) async =>
+      await _phone.invokeMethod<bool>('playRecording', file) ?? false;
+
+  Future<void> stopPlaying() => _phone.invokeMethod<void>('stopPlaying');
+
+  /// Has the phone write down what was said. Throws a [PlatformException] that
+  /// says why if it can't.
+  Future<String> transcribe(String file) async =>
+      await _phone.invokeMethod<String>('transcribe', file) ?? '';
+
+  /// Deletes every recording except [files].
+  Future<void> keepRecordings(List<String> files) async {
+    if (supported) await _phone.invokeMethod<void>('keepRecordings', files);
   }
 }

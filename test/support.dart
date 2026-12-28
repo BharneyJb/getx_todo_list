@@ -1,12 +1,12 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:getx_todo_list/app/controllers/calendar_controller.dart';
 import 'package:getx_todo_list/app/controllers/profile_controller.dart';
 import 'package:getx_todo_list/app/controllers/reader.dart';
 import 'package:getx_todo_list/app/controllers/task_controller.dart';
-import 'package:getx_todo_list/app/core/material.dart';
+import 'package:getx_todo_list/app/controllers/voice_controller.dart';
 import 'package:getx_todo_list/app/data/alarms.dart';
 import 'package:getx_todo_list/app/data/device.dart';
 import 'package:getx_todo_list/app/data/reminders.dart';
@@ -157,6 +157,47 @@ class FakeDevice extends DeviceService {
     return true;
   }
 
+  bool microphoneAllowed = true;
+  String? recording, playing;
+  double? recorded = 65;
+  final kept = <String>[];
+
+  /// What it hears in a recording, or the code of what goes wrong.
+  String? words, problem;
+
+  @override
+  Future<bool> requestMicrophone() async => microphoneAllowed;
+
+  @override
+  Future<bool> startRecording(String file) async {
+    recording = file;
+    return true;
+  }
+
+  @override
+  Future<double?> stopRecording() async {
+    recording = null;
+    return recorded;
+  }
+
+  @override
+  Future<bool> playRecording(String file) async {
+    playing = file;
+    return true;
+  }
+
+  @override
+  Future<void> stopPlaying() async => playing = null;
+
+  @override
+  Future<String> transcribe(String file) async =>
+      problem == null ? words ?? '' : throw PlatformException(code: problem!);
+
+  @override
+  Future<void> keepRecordings(List<String> files) async => kept
+    ..clear()
+    ..addAll(files);
+
   @override
   Future<void> stopSpeaking() async => reading = null;
 }
@@ -176,6 +217,7 @@ TaskController launch(
   final tasks = Get.put(TaskController(now: () => now ?? testNow));
   Get.put(CalendarController());
   Get.put(Reader());
+  Get.put(VoiceController());
   return tasks;
 }
 

@@ -149,3 +149,60 @@ class DeviceTest {
         override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?) = 0
     }
 }
+
+/** The parts of voice notes that don't need a microphone. */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [26, 33, 36], application = Application::class)
+class VoiceNotesTest {
+    private val context: Application = RuntimeEnvironment.getApplication()
+
+    @Test
+    fun `writes a header that players understand`() {
+        val header = Wav.header(32_000)
+        assertEquals(44, header.size)
+        assertEquals("RIFF", String(header, 0, 4))
+        assertEquals("WAVEfmt ", String(header, 8, 8))
+        val numbers = java.nio.ByteBuffer.wrap(header).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        assertEquals(32_036, numbers.getInt(4))
+        assertEquals(16_000, numbers.getInt(24))
+        assertEquals(32_000, numbers.getInt(40))
+    }
+
+    @Test
+    fun `measures how loud it is`() {
+        assertEquals(0.0, Wav.loudness(ByteArray(8), 8), 0.0)
+        assertEquals(1.0, Wav.loudness(byteArrayOf(0, 0x80.toByte()), 2), 0.0)
+    }
+
+    @Test
+    fun `records, and deletes what no todo has`() {
+        org.robolectric.shadows.ShadowAudioRecord.setSourceProvider {
+            object : org.robolectric.shadows.ShadowAudioRecord.AudioRecordSource {
+                override fun readInByteArray(data: ByteArray, offset: Int, size: Int, blocking: Boolean): Int {
+                    Thread.sleep(5)
+                    data.fill(1, offset, offset + size)
+                    return size
+                }
+            }
+        }
+        val notes = VoiceNotes(context) { _, _ -> }
+        assertTrue(notes.start("a"))
+        Thread.sleep(300)
+        val seconds = notes.stop()
+        assertNotNull(seconds)
+        assertEquals(44 + (seconds!! * 32_000).toLong(), notes.file("a").length())
+        notes.file("b").writeText("old")
+        notes.keep(listOf("a"))
+        assertTrue(notes.file("a").exists())
+        assertTrue(!notes.file("b").exists())
+    }
+
+    @Test
+    fun `finds the closest language`() {
+        val nigeria = java.util.Locale.forLanguageTag("en-NG")
+        assertEquals("en-NG", Transcriber.closest(nigeria, listOf("en-US", "en-NG")))
+        assertEquals("en-GB", Transcriber.closest(nigeria, listOf("fr-FR", "en-US", "en-GB")))
+        assertEquals("en-US", Transcriber.closest(nigeria, listOf("en-US")))
+        assertNull(Transcriber.closest(nigeria, listOf("fr-FR")))
+    }
+}
