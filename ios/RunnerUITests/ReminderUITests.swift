@@ -75,7 +75,7 @@ final class ReminderUITests: XCTestCase {
     XCTAssertTrue(choose.waitForExistence(timeout: 20), "No calendars\n\(app.debugDescription)")
     sleep(1)
     shoot("8-calendars")
-    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.05)).tap()
+    app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
 
     tap("Paste a plan")
     let field = app.descendants(matching: .any)
