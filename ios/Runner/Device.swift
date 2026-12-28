@@ -124,12 +124,16 @@ final class Device: NSObject {
     }
   }
 
-  private func allCalendars() -> [[String: Any]] {
+  private func allCalendars() -> [[String: String]] {
     calendars.calendars(for: .event)
-      .map {
-        ["id": $0.calendarIdentifier, "name": $0.title, "account": $0.source?.title ?? ""]
+      .sorted { $0.title < $1.title }
+      .map { calendar in
+        [
+          "id": calendar.calendarIdentifier,
+          "name": calendar.title,
+          "account": calendar.source?.title ?? "",
+        ]
       }
-      .sorted { ($0["name"] ?? "") < ($1["name"] ?? "") }
   }
 
   /// Every day of every event between two times, without any that were declined.
@@ -142,8 +146,8 @@ final class Device: NSObject {
       guard event.status != .canceled, !declined, let id = event.eventIdentifier else { return nil }
       var about: [String: Any] = [
         "id": id, "title": event.title ?? "", "notes": event.notes ?? "",
-        "start": Int(event.startDate.timeIntervalSince1970 * 1000),
       ]
+      about["start"] = Int(event.startDate.timeIntervalSince1970 * 1000)
       if event.isAllDay {
         let day = Calendar(identifier: .gregorian)
           .dateComponents([.year, .month, .day], from: event.startDate)
