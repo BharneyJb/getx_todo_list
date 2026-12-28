@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +10,7 @@ import 'package:getx_todo_list/app/core/dates.dart';
 import 'package:getx_todo_list/app/core/material.dart';
 import 'package:getx_todo_list/app/core/theme.dart';
 import 'package:getx_todo_list/app/data/category.dart';
+import 'package:getx_todo_list/app/data/device.dart';
 import 'package:getx_todo_list/app/data/profile.dart';
 import 'package:getx_todo_list/app/data/reminders.dart';
 import 'package:getx_todo_list/app/data/repeat.dart';
@@ -27,6 +30,7 @@ import 'support.dart';
 void main() {
   late FakeStorage storage;
   late FakeReminders reminders;
+  late FakeDevice device;
   late TaskController tasks;
 
   setUpAll(() async {
@@ -46,11 +50,12 @@ void main() {
   setUp(() {
     storage = FakeStorage();
     reminders = FakeReminders();
+    device = FakeDevice();
     storage.writeJson(
       profileKey,
       const Profile(name: 'Ada', onboarded: true, dailyGoal: 2),
     );
-    tasks = launch(storage, reminders: reminders);
+    tasks = launch(storage, reminders: reminders, device: device);
   });
 
   tearDown(Get.reset);
@@ -141,9 +146,9 @@ void main() {
   testWidgets('adds a todo with a reminder from Today', (tester) async {
     addTask('Family');
     await openApp(tester);
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byType(FloatingActionButton).last);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Call Mum');
+    await tester.enterText(find.byType(TextField).first, 'Call Mum');
     await tester.tap(find.text('Remind me'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('OK'));
@@ -165,7 +170,7 @@ void main() {
     addTask('Family');
     reminders.allowed = false;
     await openApp(tester);
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byType(FloatingActionButton).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remind me'));
     await tester.pumpAndSettle();
@@ -181,7 +186,7 @@ void main() {
     addTask('Family');
     reminders.fullAccess = false;
     await openApp(tester);
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byType(FloatingActionButton).last);
     await tester.pumpAndSettle();
     for (final (label, times) in [
       ('Remind me', findsOneWidget),
@@ -202,7 +207,7 @@ void main() {
     addTask('Family');
     reminders.fullAccess = false;
     await openApp(tester);
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byType(FloatingActionButton).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remind me'));
     await tester.pumpAndSettle();
@@ -277,9 +282,9 @@ void main() {
   testWidgets('a todo can repeat on chosen days', (tester) async {
     addTask('Family');
     await openApp(tester);
-    await tester.tap(find.byType(FloatingActionButton));
+    await tester.tap(find.byType(FloatingActionButton).last);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Call Mum');
+    await tester.enterText(find.byType(TextField).first, 'Call Mum');
     await tester.scrollUntilVisible(
       find.text('Weekly'),
       200,
@@ -544,7 +549,7 @@ void main() {
         addTask('Task $i');
       }
       await openApp(tester, size: size, textScale: scale);
-      await tester.tap(find.byType(FloatingActionButton));
+      await tester.tap(find.byType(FloatingActionButton).last);
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -579,7 +584,7 @@ void main() {
       }
       await tester.tap(find.text('Tasks'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(FloatingActionButton));
+      await tester.tap(find.byType(FloatingActionButton).last);
       await tester.pumpAndSettle();
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
@@ -602,4 +607,334 @@ void main() {
       expect(find.byType(ReminderPage), findsOneWidget);
     });
   }
+
+  group('Notes', () {
+    const notes =
+        '**Note to self**\nDNS finds addresses.\n\n'
+        '- See https://example.com/dns';
+
+    Future<void> openNotes(WidgetTester tester) async {
+      tasks.addTask(
+        title: 'Cyber class',
+        icon: 7,
+        color: stoneColors[1].toARGB32(),
+        todos: [Todo.create('Read memo 1', notes: notes, due: testToday)],
+      );
+      await openApp(tester);
+      await tester.tap(find.text('Read memo 1'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('open from a todo, with links', (tester) async {
+      await openNotes(tester);
+      expect(find.text('Note to self'), findsOneWidget);
+      final line = find.textContaining('example.com');
+      await tester.tapAt(tester.getTopLeft(line) + const Offset(20, 10));
+      expect(device.opened, isEmpty); // On the words before it.
+      await tester.tapAt(tester.getTopLeft(line) + const Offset(80, 10));
+      expect(device.opened, [Uri.parse('https://example.com/dns')]);
+    });
+
+    testWidgets('are read aloud, and carry on after a pause', (tester) async {
+      await openNotes(tester);
+      await tester.tap(find.byTooltip('Listen'));
+      await tester.pumpAndSettle();
+      expect(device.reading, [
+        'Read memo 1',
+        'Note to self',
+        'DNS finds addresses.',
+        'See link to example.com',
+      ]);
+      device.speech.add((run: device.run, news: SpeechNews.speaking, part: 2));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Pause'));
+      await tester.pumpAndSettle();
+      expect(device.reading, isNull);
+      await tester.tap(find.byTooltip('Listen'));
+      await tester.pumpAndSettle();
+      expect(device.reading!.first, 'DNS finds addresses.');
+
+      await tester.tap(find.text('1×'));
+      await tester.pumpAndSettle();
+      expect(find.text('1.25×'), findsOneWidget);
+      device.speech.add((run: device.run, news: SpeechNews.spoken, part: null));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Listen'));
+      await tester.pumpAndSettle();
+      expect(device.reading!.first, 'Read memo 1');
+
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(tasks.doneOn(testToday), 1);
+      expect(device.reading, isNull);
+    });
+
+    testWidgets('are a tap away from a reminder', (tester) async {
+      await openNotes(tester);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      final id = tasks.tasks.single.todos.single.id;
+      reminders.events.value = (todoId: id, action: ReminderAction.open);
+      await tester.pumpAndSettle();
+      expect(find.text('DNS finds addresses.'), findsNothing);
+      await tester.tap(find.text('Read the notes'));
+      await tester.pumpAndSettle();
+      expect(find.text('DNS finds addresses.'), findsOneWidget);
+      expect(find.byType(ReminderPage), findsNothing);
+      expect(reminders.silenced, [id]);
+    });
+
+    testWidgets('can be written, and the page closes when they are deleted', (
+      tester,
+    ) async {
+      await openNotes(tester);
+      await tester.tap(find.byTooltip('Edit todo'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).at(1), 'New notes');
+      await tester.tap(find.text('Save todo'));
+      await tester.pumpAndSettle();
+      expect(find.text('New notes'), findsOneWidget);
+      await tester.tap(find.byTooltip('Edit todo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Delete todo'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Edit todo'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Importing', () {
+    Future<void> openImport(WidgetTester tester) async {
+      await openApp(tester);
+      await tester.tap(find.text('Tasks'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Import'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a pasted plan adds a task, which can be undone', (
+      tester,
+    ) async {
+      await openImport(tester);
+      await tester.tap(find.text('Paste a plan'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField),
+        '# Cyber class\n24 Dec 9am Memo 1\n  Hello\n1 Dec Old memo\n25 Dec Rest',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find the todos'));
+      await tester.pumpAndSettle();
+      expect(find.text('3 todos found'), findsOneWidget);
+      expect(find.text('2 chosen'), findsOneWidget);
+      await tester.tap(find.text('Add 2 todos'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskPage), findsOneWidget);
+      final task = tasks.tasks.single;
+      expect(task.title, 'Cyber class');
+      expect(
+        [
+          for (final todo in task.todos)
+            (todo.title, todo.notes, todo.remindAt),
+        ],
+        [('Memo 1', 'Hello', 540), ('Rest', '', 540)],
+      );
+      expect(reminders.scheduled, hasLength(2));
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a file twice only adds what is new', (tester) async {
+      device.file = (name: 'My_plan.txt', bytes: utf8.encode('Milk\nEggs'));
+      await openImport(tester);
+      await tester.tap(find.text('Choose a file'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add 2 todos'));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks.single.title, 'My plan');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      device.file = (
+        name: 'My_plan.txt',
+        bytes: utf8.encode('Milk\nEggs\nTea'),
+      );
+      await tester.tap(find.text('Choose a file'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add 1 todo'));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks.single.todos.last.title, 'Tea');
+      expect(tasks.tasks.single.todos, hasLength(3));
+    });
+
+    testWidgets('a file from another app opens the choices', (tester) async {
+      await openApp(tester);
+      device.shared.value = (name: 'a.txt', bytes: utf8.encode('Milk'));
+      await tester.pumpAndSettle();
+      expect(find.text('1 todo found'), findsOneWidget);
+    });
+
+    testWidgets('a file it can’t read says so', (tester) async {
+      device.file = (name: 'a.pdf', bytes: utf8.encode('%PDF-1.7'));
+      await openImport(tester);
+      await tester.tap(find.text('Choose a file'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('I can only read'), findsOneWidget);
+    });
+
+    testWidgets('a calendar can be linked and unlinked', (tester) async {
+      device.inCalendar['Ada’s calendar'] = [
+        for (final (i, title) in ['Memo 1', 'Dentist'].indexed)
+          (
+            id: '$i',
+            title: title,
+            notes: '',
+            start: DateTime(2026, 12, 24, 9 + i),
+            wholeDay: false,
+          ),
+      ];
+      await openImport(tester);
+      await tester.tap(find.text('Link a calendar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ada’s calendar'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('2 events in the next'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'memo');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('1 event in the next'), findsOneWidget);
+      await tester.tap(find.text('Link it'));
+      await tester.pumpAndSettle();
+      expect(find.byType(TaskPage), findsOneWidget);
+      expect(tasks.tasks.single.todos.single.title, 'Memo 1');
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.textContaining('only “memo”'), findsOneWidget);
+      await tester.tap(find.byTooltip('Unlink Ada’s calendar'));
+      await tester.pumpAndSettle();
+      expect(find.text('Linked calendars'), findsNothing);
+    });
+
+    testWidgets('screens fit large text', (tester) async {
+      await openApp(tester, textScale: 2);
+      await tester.tap(find.text('Tasks'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Import'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Paste a plan'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField),
+        '24 Dec 9am A long name for a todo that goes on\n  Some notes',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find the todos'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add 1 todo'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.textContaining('A long name'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.textContaining('A long name'));
+      await tester.pumpAndSettle();
+      expect(find.text('Some notes'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Voice notes', () {
+    testWidgets('from Today become todos named after what was said', (
+      tester,
+    ) async {
+      device.words = 'Ask about firewalls. They came up twice.';
+      await openApp(tester);
+      await tester.tap(find.byTooltip('Record a voice note'));
+      await tester.pumpAndSettle();
+      expect(device.recording, isNotNull);
+      await tester.tap(find.text('Stop and save'));
+      await tester.pumpAndSettle();
+      expect(device.recording, isNull);
+      final task = tasks.tasks.single;
+      final todo = task.todos.single;
+      expect(task.title, 'Voice notes');
+      expect(todo.title, 'Ask about firewalls');
+      expect(todo.notes, device.words);
+      expect(todo.voiceNotes.single.written, isTrue);
+      expect(find.text('Voice note, 1:05'), findsOneWidget);
+      expect(Todo.fromJson(jsonDecode(jsonEncode(todo))), todo);
+
+      await tester.tap(find.byTooltip('Play voice note'));
+      await tester.pumpAndSettle();
+      expect(device.playing, todo.voiceNotes.single.file);
+      device.voice.add((news: VoiceNews.played, level: 0));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Play voice note'), findsOneWidget);
+    });
+
+    testWidgets('can be tried again, deleted and brought back', (tester) async {
+      device.problem = 'network';
+      final task = tasks.addTask(
+        title: 'Class',
+        icon: 7,
+        color: stoneColors[1].toARGB32(),
+        todos: [Todo.create('Read', due: testToday)],
+      );
+      Todo todo() => tasks.taskById(task.id)!.todos.single;
+      await openApp(tester);
+      await tester.tap(find.text('Read'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).at(1), 'Page 4');
+      await tester.tap(find.text('Add a voice note'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Stop and save'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('needs the internet'), findsOneWidget);
+      expect(todo().notes, 'Page 4');
+
+      device
+        ..problem = null
+        ..words = 'And page 5';
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect((todo().title, todo().notes), ('Read', 'Page 4\n\nAnd page 5'));
+
+      await tester.tap(find.byTooltip('Delete voice note'));
+      await tester.pumpAndSettle();
+      expect(todo().voiceNotes, isEmpty);
+      expect(device.kept, isEmpty);
+      await tester.tap(find.text('Undo'));
+      await tester.pumpAndSettle();
+      expect(todo().voiceNotes, hasLength(1));
+
+      tasks = launch(storage, device: device);
+      expect(device.kept, [todo().voiceNotes.single.file]);
+    });
+
+    testWidgets('can be thrown away, or ended by the phone', (tester) async {
+      await openApp(tester, textScale: 2);
+      await tester.tap(find.byTooltip('Record a voice note'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Throw it away'));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks, isEmpty);
+
+      await tester.tap(find.byTooltip('Record a voice note'));
+      await tester.pumpAndSettle();
+      device.voice.add((news: VoiceNews.cutOff, level: 0));
+      await tester.pumpAndSettle();
+      expect(tasks.tasks.single.todos.single.title, startsWith('Voice note, '));
+      expect(find.textContaining('didn’t hear any words'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('need the microphone', (tester) async {
+      device.microphoneAllowed = false;
+      await openApp(tester);
+      await tester.tap(find.byTooltip('Record a voice note'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('use the microphone'), findsOneWidget);
+    });
+  });
 }

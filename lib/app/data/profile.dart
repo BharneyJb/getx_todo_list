@@ -39,6 +39,9 @@ class Profile extends Equatable {
   final int cheerAt;
   final bool weeklyReport;
 
+  /// How fast notes are read aloud, where 1 is the voice's own pace.
+  final double readingSpeed;
+
   const Profile({
     this.name = '',
     this.stone = 0,
@@ -56,6 +59,7 @@ class Profile extends Equatable {
     this.cheers = true,
     this.cheerAt = 8 * 60,
     this.weeklyReport = true,
+    this.readingSpeed = 1,
   });
 
   Profile copyWith({
@@ -75,6 +79,7 @@ class Profile extends Equatable {
     bool? cheers,
     int? cheerAt,
     bool? weeklyReport,
+    double? readingSpeed,
   }) => Profile(
     name: name ?? this.name,
     stone: stone ?? this.stone,
@@ -92,6 +97,7 @@ class Profile extends Equatable {
     cheers: cheers ?? this.cheers,
     cheerAt: cheerAt ?? this.cheerAt,
     weeklyReport: weeklyReport ?? this.weeklyReport,
+    readingSpeed: readingSpeed ?? this.readingSpeed,
   );
 
   factory Profile.fromJson(Map<String, dynamic> json) => Profile(
@@ -114,6 +120,7 @@ class Profile extends Equatable {
     cheers: json['cheers'] ?? true,
     cheerAt: json['cheerAt'] ?? 8 * 60,
     weeklyReport: json['weeklyReport'] ?? true,
+    readingSpeed: (json['readingSpeed'] ?? 1).toDouble(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -133,6 +140,7 @@ class Profile extends Equatable {
     'cheers': cheers,
     'cheerAt': cheerAt,
     'weeklyReport': weeklyReport,
+    'readingSpeed': readingSpeed,
   };
 
   @override
@@ -153,5 +161,6 @@ class Profile extends Equatable {
     cheers,
     cheerAt,
     weeklyReport,
+    readingSpeed,
   ];
 }

@@ -11,6 +11,7 @@ import '../data/task.dart';
 import '../widgets/choice.dart';
 import '../widgets/stone_stack.dart';
 import '../widgets/urgency_badge.dart';
+import 'import_page.dart';
 import 'task_page.dart';
 
 /// Every task, each shown as the stack of stones its todos are building.
@@ -52,7 +53,21 @@ class _TasksPageState extends State<TasksPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Tasks', style: context.text.displaySmall),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Tasks',
+                              style: context.text.displaySmall,
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () => Get.to(() => const ImportPage()),
+                            icon: const Icon(Icons.download_rounded),
+                            label: const Text('Import'),
+                          ),
+                        ],
+                      ),
                       const SizedBox(height: 6),
                       Text(
                         tasks.isEmpty

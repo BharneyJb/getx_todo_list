@@ -55,3 +55,18 @@ final class ReminderPlanTests: XCTestCase {
     }
   }
 }
+
+/// Neither simulators nor GitHub's Macs can recognise speech, so the rest needs an
+/// iPhone.
+final class TranscriberTests: XCTestCase {
+  func testPicksTheClosestLanguage() {
+    func closest(_ available: [String]) -> String? {
+      Transcriber.closest(
+        to: Locale(identifier: "en_NG"), in: available.map(Locale.init(identifier:)))?.identifier
+    }
+    XCTAssertEqual(closest(["en_US", "en_NG"]), "en_NG")
+    XCTAssertEqual(closest(["fr_FR", "en_US", "en_GB"]), "en_GB")
+    XCTAssertEqual(closest(["en_US"]), "en_US")
+    XCTAssertNil(closest(["fr_FR"]))
+  }
+}

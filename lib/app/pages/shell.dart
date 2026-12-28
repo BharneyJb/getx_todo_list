@@ -2,15 +2,19 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 
+import '../controllers/calendar_controller.dart';
 import '../controllers/profile_controller.dart';
 import '../controllers/task_controller.dart';
 import '../core/material.dart';
 import '../core/theme.dart';
+import '../data/device.dart';
 import '../data/profile.dart';
 import '../data/reminders.dart';
 import '../widgets/catch_up_sheet.dart';
 import '../widgets/complete.dart';
+import '../widgets/import_sheet.dart';
 import '../widgets/pebble.dart';
+import '../widgets/record_sheet.dart';
 import '../widgets/task_sheet.dart';
 import '../widgets/todo_sheet.dart';
 import 'progress_page.dart';
@@ -32,6 +36,7 @@ class _ShellState extends State<Shell> {
   final _tasks = Get.find<TaskController>();
   final _reminders = Get.find<ReminderService>();
   final _profile = Get.find<ProfileController>();
+  final _device = Get.find<DeviceService>();
   late final List<Worker> _workers;
   late final AppLifecycleListener _lifecycle;
   Timer? _nextReminder;
@@ -48,6 +53,7 @@ class _ShellState extends State<Shell> {
     super.initState();
     _workers = [
       ever(_reminders.events, _answer),
+      ever(_device.shared, _import),
       ever(_tasks.tasks, (_) => _waitForNext()),
       ever(_profile.profile, (_) => _drawPebble()),
     ];
@@ -56,10 +62,12 @@ class _ShellState extends State<Shell> {
         // Someone may have just changed what the app is allowed to do.
         _tasks.syncReminders();
         _waitForNext();
+        Get.find<CalendarController>().updateAll();
       },
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _answer(_reminders.events.value);
+      _import(_device.shared.value);
       _waitForNext();
     });
     _drawPebble();
@@ -104,6 +112,14 @@ class _ShellState extends State<Shell> {
       }
       _waitForNext();
     });
+  }
+
+  /// Offers to add what's in a file that another app opened with this one.
+  void _import(PickedFile? file) {
+    if (file == null || !mounted) return;
+    _device.shared.value = null;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    importFile(context, file);
   }
 
   void _answer(ReminderEvent? event) {
@@ -191,21 +207,40 @@ class _ShellState extends State<Shell> {
         ),
         floatingActionButton: _tab > 1
             ? null
-            : FloatingActionButton.extended(
-                onPressed: _tab == 0 ? _addTodo : _addTask,
-                backgroundColor: colors.ink,
-                foregroundColor: colors.ground,
-                elevation: 2,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                icon: const Icon(Icons.add_rounded),
-                label: Text(
-                  _tab == 0 ? 'Todo' : 'Task',
-                  style: context.text.labelLarge!.copyWith(
-                    color: colors.ground,
+            : Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 10,
+                children: [
+                  if (_tab == 0 && _device.supported)
+                    FloatingActionButton(
+                      heroTag: 'voice',
+                      onPressed: () => recordVoiceNote(context),
+                      tooltip: 'Record a voice note',
+                      backgroundColor: colors.surface,
+                      foregroundColor: colors.ink,
+                      elevation: 2,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: const Icon(Icons.mic_rounded),
+                    ),
+                  FloatingActionButton.extended(
+                    onPressed: _tab == 0 ? _addTodo : _addTask,
+                    backgroundColor: colors.ink,
+                    foregroundColor: colors.ground,
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    icon: const Icon(Icons.add_rounded),
+                    label: Text(
+                      _tab == 0 ? 'Todo' : 'Task',
+                      style: context.text.labelLarge!.copyWith(
+                        color: colors.ground,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
         bottomNavigationBar: NavigationBar(
           selectedIndex: _tab,

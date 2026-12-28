@@ -1,6 +1,7 @@
 import 'package:get/get.dart';
 
 import '../controllers/task_controller.dart';
+import '../controllers/voice_controller.dart';
 import '../core/dates.dart';
 import '../core/icons.dart';
 import '../core/material.dart';
@@ -8,6 +9,7 @@ import '../core/theme.dart';
 import '../data/repeat.dart';
 import '../data/task.dart';
 import '../data/todo.dart';
+import '../pages/note_page.dart';
 import 'choice.dart';
 import 'form_sheet.dart';
 import 'messages.dart';
@@ -41,6 +43,7 @@ class _TodoSheet extends StatefulWidget {
 class _TodoSheetState extends State<_TodoSheet> {
   final _tasks = Get.find<TaskController>();
   late final _title = TextEditingController(text: widget.todo?.title);
+  late final _notes = TextEditingController(text: widget.todo?.notes);
   late int? _taskId = widget.taskId ?? _tasks.tasks.firstOrNull?.id;
   late DateTime? _due = widget.todo == null ? widget.due : widget.todo!.due;
   late List<int> _times = widget.todo?.times ?? const [];
@@ -50,37 +53,64 @@ class _TodoSheetState extends State<_TodoSheet> {
   @override
   void dispose() {
     _title.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
-  void _save() {
+  /// Returns whether it was saved.
+  bool _save() {
     final title = _title.text.trim();
     final taskId = _taskId;
     if (title.isEmpty) {
       setState(() => _error = 'Write what needs doing');
-      return;
+      return false;
     }
     if (taskId == null) {
       setState(() => _error = 'Pick a task for this todo');
-      return;
+      return false;
     }
-    final old = widget.todo;
+    // A voice note may have been written down since this opened.
+    final before = widget.todo;
+    final old = before == null
+        ? null
+        : _tasks.itemById(before.id)?.todo ?? before;
+    final typed = _notes.text.trim();
+    final notes = typed == before?.notes ? old!.notes : typed;
     // The first day has to be one that the todo repeats on.
     final due = _repeat?.from(_due!) ?? _due;
     final saved = old == null
         ? _tasks.addTodo(
             taskId,
-            Todo.create(title, due: due, times: _times, repeat: _repeat),
+            Todo.create(
+              title,
+              notes: notes,
+              due: due,
+              times: _times,
+              repeat: _repeat,
+            ),
           )
         : _tasks.editTodo(
             taskId,
-            old.edited(title: title, due: due, times: _times, repeat: _repeat),
+            old.edited(
+              title: title,
+              notes: notes,
+              due: due,
+              times: _times,
+              repeat: _repeat,
+            ),
           );
     if (saved) {
       Navigator.pop(context);
     } else {
       setState(() => _error = 'That todo is already on this task');
     }
+    return saved;
+  }
+
+  /// Saves first, because the words end up in the notes.
+  void _record() {
+    if (!_save()) return;
+    Get.to(() => NotePage(todoId: widget.todo!.id, record: true));
   }
 
   void _delete() {
@@ -214,6 +244,21 @@ class _TodoSheetState extends State<_TodoSheet> {
             errorMaxLines: 3,
           ),
         ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _notes,
+          minLines: 1,
+          maxLines: 8,
+          keyboardType: TextInputType.multiline,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(hintText: 'Notes (optional)'),
+        ),
+        if (widget.todo != null && Get.find<VoiceController>().supported)
+          TextButton.icon(
+            onPressed: _record,
+            icon: const Icon(Icons.mic_rounded),
+            label: const Text('Add a voice note'),
+          ),
         const _Label('Part of which task?'),
         Wrap(
           spacing: 8,
