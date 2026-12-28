@@ -53,6 +53,9 @@ class FakeReminders extends ReminderService {
   Future<bool> canPopUp() async => fullAccess;
 
   @override
+  Future<bool> canStay() async => fullAccess;
+
+  @override
   Future<void> savePebble({
     required Uint8List awake,
     required Uint8List blinking,

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -194,6 +195,23 @@ void main() {
       if (times == findsOneWidget) await tester.tap(find.text('All set'));
       await tester.pumpAndSettle();
     }
+  });
+
+  testWidgets('offers an iPhone only what it has', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTask('Family');
+    reminders.fullAccess = false;
+    await openApp(tester);
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remind me'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Stay until you answer'), findsOneWidget);
+    expect(find.text('Fill the screen when locked'), findsNothing);
+    expect(find.textContaining('Android'), findsNothing);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   group('a reminder', () {

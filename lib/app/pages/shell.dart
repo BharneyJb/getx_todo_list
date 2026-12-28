@@ -87,7 +87,7 @@ class _ShellState extends State<Shell> {
     );
   }
 
-  /// Opens the reminder screen on time if the app is in use, when Android
+  /// Opens the reminder screen on time if the app is in use, when the phone
   /// would only show a small notification.
   void _waitForNext() {
     _nextReminder?.cancel();

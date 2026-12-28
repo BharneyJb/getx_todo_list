@@ -1,13 +1,13 @@
 # Pebbly
 
-Finish big things one small step at a time. Pebbly is a Flutter app for Android built with GetX.
+Finish big things one small step at a time. Pebbly is a Flutter app for Android and iPhone built with GetX.
 
 ![Pebbly](store/graphics/feature-1024x500.png)
 
 - A **task** is something bigger you want to finish, like "Move house".
 - A **todo** is one small step towards a task, like "Book a van".
 
-A task can have a deadline, a priority and a category, and the most pressing tasks come first. A todo can repeat daily, weekly or monthly, with reminders at the times you choose. **Plan it for me** picks days and times for todos that don't have one. Reminders ring for about half a minute, or chime once if you prefer. They fill the screen if the phone is locked, and your pebble hops on top of a small stack of stones if you're using another app. An hour later, a check-in asks if the todo is done, needs more time or should move to tomorrow.
+A task can have a deadline, a priority and a category, and the most pressing tasks come first. A todo can repeat daily, weekly or monthly, with reminders at the times you choose. **Plan it for me** picks days and times for todos that don't have one. Reminders ring for about half a minute, or chime once if you prefer. On Android they fill the screen if the phone is locked, and your pebble hops on top of a small stack of stones if you're using another app. On an iPhone they are notifications with your pebble as the picture, because iOS doesn't let apps do either. An hour later, a check-in asks if the todo is done, needs more time or should move to tomorrow.
 
 Each todo you do sets a stone on its task's stack. When the stack is full, the task is finished.
 
@@ -20,7 +20,7 @@ Each todo you do sets a stone on its task's stack. When the stack is full, the t
 
 ## Run it
 
-You need Flutter 3.47 or later and Android SDK 37.
+You need Flutter 3.47 or later, with Android SDK 37 for Android, or a Mac with Xcode 26 or later for iPhone.
 
 ```sh
 flutter pub get
@@ -31,7 +31,9 @@ cd android && ./gradlew :app:testDebugUnitTest
 
 The last line tests the Kotlin code behind reminders, once the app has been built.
 
-To build a version people can try in a browser, run `tool/build_demo.sh`. It opens on sample tasks and starts again on every visit. Reminders can be seen there, but only the Android app sends them.
+To run it on an iPhone, open `ios/Runner.xcworkspace` in Xcode once and choose your team under Signing & Capabilities. Then connect the phone and use `flutter run --release`. With a free Apple Account the app stops opening after 7 days, until you run it again. GitHub builds and tests the iPhone app on every pull request.
+
+To build a version people can try in a browser, run `tool/build_demo.sh`. It opens on sample tasks and starts again on every visit. Reminders can be seen there, but only the phone apps send them.
 
 ## How it's organised
 
@@ -39,10 +41,11 @@ To build a version people can try in a browser, run `tool/build_demo.sh`. It ope
 - `lib/app/controllers`: the rules for tasks, todos, streaks and the profile
 - `lib/app/pages` and `lib/app/widgets`: the screens and what they're made of
 - `android/app/src/main/kotlin`: delivers reminders while the app is closed, with its own pop-up
+- `ios/Runner`: gives an iPhone its next 64 reminders, which is all it holds for an app. The rest follow when the app is opened
 - `tool/render_brand.dart`: draws the icon, splash and notification images
 - `tool/make_sounds.py`: makes the two reminder sounds
 
-## Release it
+## Release it on Google Play
 
 1. **Create an upload key** and keep a backup somewhere safe:
 

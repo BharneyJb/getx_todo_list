@@ -17,7 +17,8 @@ Future<bool> prepareReminders(BuildContext context) async {
   final ready =
       await reminders.canBeExact() &&
       await reminders.canFillScreen() &&
-      await reminders.canPopUp();
+      await reminders.canPopUp() &&
+      await reminders.canStay();
   if (!ready && context.mounted) await showReminderSetup(context);
   profile.save(profile.value.copyWith(reminderSetupSeen: true));
   return true;
@@ -41,7 +42,8 @@ class _ReminderSetup extends StatefulWidget {
 class _ReminderSetupState extends State<_ReminderSetup> {
   final _reminders = Get.find<ReminderService>();
   late final AppLifecycleListener _lifecycle;
-  bool _exact = false, _screen = false, _popUp = false, _testing = false;
+  bool _exact = false, _screen = false, _popUp = false, _stay = false;
+  bool _testing = false;
 
   @override
   void initState() {
@@ -61,8 +63,10 @@ class _ReminderSetupState extends State<_ReminderSetup> {
     final exact = await _reminders.canBeExact();
     final screen = await _reminders.canFillScreen();
     final popUp = await _reminders.canPopUp();
+    final stay = await _reminders.canStay();
     if (!mounted) return;
     setState(() {
+      _stay = stay;
       _exact = exact;
       _screen = screen;
       _popUp = popUp;
@@ -94,33 +98,47 @@ class _ReminderSetupState extends State<_ReminderSetup> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Android asks you to switch these on yourself. Reminders still '
-            'work without them, but more quietly.',
+            ReminderService.onIPhone
+                ? 'Your iPhone asks you to switch this on yourself. Reminders '
+                      'follow its silent switch and Focus modes.'
+                : 'Android asks you to switch these on yourself. Reminders '
+                      'still work without them, but more quietly.',
             style: context.text.bodyLarge!.copyWith(
               color: context.colors.muted,
             ),
           ),
           const SizedBox(height: 18),
-          _Setting(
-            title: 'Arrive on the minute',
-            body: 'Otherwise they can be a few minutes late.',
-            on: _exact,
-            onAllow: _reminders.requestExact,
-          ),
-          const SizedBox(height: 10),
-          _Setting(
-            title: 'Fill the screen when locked',
-            body: 'Your pebble stays and jumps until you answer.',
-            on: _screen,
-            onAllow: _reminders.requestFillScreen,
-          ),
-          const SizedBox(height: 10),
-          _Setting(
-            title: 'Hop over other apps',
-            body: 'Otherwise you get your phone’s plain pop-up.',
-            on: _popUp,
-            onAllow: _reminders.requestPopUp,
-          ),
+          if (ReminderService.onIPhone)
+            _Setting(
+              title: 'Stay until you answer',
+              body:
+                  'Otherwise they slide away after a few seconds. In Settings, '
+                  'set Banner Style to Persistent.',
+              on: _stay,
+              onAllow: _reminders.requestStay,
+            )
+          else ...[
+            _Setting(
+              title: 'Arrive on the minute',
+              body: 'Otherwise they can be a few minutes late.',
+              on: _exact,
+              onAllow: _reminders.requestExact,
+            ),
+            const SizedBox(height: 10),
+            _Setting(
+              title: 'Fill the screen when locked',
+              body: 'Your pebble stays and jumps until you answer.',
+              on: _screen,
+              onAllow: _reminders.requestFillScreen,
+            ),
+            const SizedBox(height: 10),
+            _Setting(
+              title: 'Hop over other apps',
+              body: 'Otherwise you get your phone’s plain pop-up.',
+              on: _popUp,
+              onAllow: _reminders.requestPopUp,
+            ),
+          ],
           const SizedBox(height: 22),
           SizedBox(
             width: double.infinity,

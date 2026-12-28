@@ -13,7 +13,7 @@ Path stonePath(Rect rect, int seed) {
   final lean = random.nextDouble() * pi * 2;
   final bump = random.nextDouble() * pi * 2;
   final path = Path();
-  const steps = 48;
+  const steps = 144; // Enough to look round at the size of an app icon.
   for (var i = 0; i <= steps; i++) {
     final angle = i / steps * pi * 2;
     // A superellipse is fuller than an oval, like a worn stone.

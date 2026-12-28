@@ -288,11 +288,15 @@ class _Link extends StatelessWidget {
   const _Link(this.text, this.onTap);
 
   @override
-  Widget build(BuildContext context) => ListTile(
-    onTap: onTap,
-    contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
-    title: Text(text, style: context.text.bodyLarge),
-    trailing: Icon(Icons.chevron_right_rounded, color: context.colors.muted),
+  Widget build(BuildContext context) => Semantics(
+    // Without this, a screen reader takes the whole panel for the link.
+    container: true,
+    child: ListTile(
+      onTap: onTap,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 2),
+      title: Text(text, style: context.text.bodyLarge),
+      trailing: Icon(Icons.chevron_right_rounded, color: context.colors.muted),
+    ),
   );
 }
 
