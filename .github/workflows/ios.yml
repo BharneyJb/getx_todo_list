@@ -16,22 +16,6 @@ env:
   FLUTTER_VERSION: 3.50.4
 
 jobs:
-  # Simulators can't recognise speech, but a Mac can.
-  speech:
-    runs-on: xcode-27
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v5
-
-      - name: Write down some speech
-        run: |
-          cd "$RUNNER_TEMP"
-          say -o said.aiff "The internet turns names into addresses. [[slnc 2500]] A firewall decides what comes in."
-          afconvert -f m4af -d aac said.aiff said.m4a
-          swiftc -parse-as-library "$GITHUB_WORKSPACE/ios/speech_check.swift" \
-            "$GITHUB_WORKSPACE/ios/Runner/Transcriber.swift" -o speech_check
-          ./speech_check said.m4a names addresses firewall
-
   build:
     strategy:
       fail-fast: false

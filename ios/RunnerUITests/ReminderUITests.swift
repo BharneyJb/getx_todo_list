@@ -89,7 +89,11 @@ final class ReminderUITests: XCTestCase {
     field.typeText("- Learn DNS\n  It turns names into addresses and then some more words to say")
     tap("Find the todos")
     tap("Add 1 todo")
-    tap("Learn DNS")
+    // Its checkbox is called "Mark Learn DNS as done".
+    let todo = app.descendants(matching: .any)
+      .matching(NSPredicate(format: "label BEGINSWITH %@", "Learn DNS")).firstMatch
+    XCTAssertTrue(todo.waitForExistence(timeout: 20), "Not added\n\(app.debugDescription)")
+    todo.tap()
     tap("Listen")
     XCTAssertTrue(
       find("Pause", in: app).waitForExistence(timeout: 10), "Silent\n\(app.debugDescription)")

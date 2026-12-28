@@ -56,8 +56,8 @@ final class ReminderPlanTests: XCTestCase {
   }
 }
 
-/// Simulators can't recognise speech, so ios/speech_check.swift does that part on
-/// a Mac.
+/// Neither simulators nor GitHub's Macs can recognise speech, so the rest needs an
+/// iPhone.
 final class TranscriberTests: XCTestCase {
   func testPicksTheClosestLanguage() {
     func closest(_ available: [String]) -> String? {
