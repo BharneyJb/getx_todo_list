@@ -2,10 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import 'app/controllers/calendar_controller.dart';
 import 'app/controllers/profile_controller.dart';
+import 'app/controllers/reader.dart';
 import 'app/controllers/task_controller.dart';
 import 'app/core/material.dart';
 import 'app/core/theme.dart';
+import 'app/data/device.dart';
 import 'app/data/reminders.dart';
 import 'app/data/storage.dart';
 import 'app/pages/shell.dart';
@@ -22,8 +25,11 @@ Future<void> main() async {
   });
   await Get.putAsync(() => StorageService().init());
   await Get.putAsync(() => ReminderService().init());
+  await Get.putAsync(() => DeviceService().init());
   Get.put(ProfileController());
   Get.put(TaskController());
+  Get.put(CalendarController());
+  Get.put(Reader());
   runApp(const PebblyApp());
 }
 

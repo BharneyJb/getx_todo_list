@@ -22,6 +22,9 @@ class Todo extends Equatable {
   final int id;
   final String title;
 
+  /// Anything worth reading when it's time to do it. See note_text.dart.
+  final String notes;
+
   /// The day it is due, with no time of day.
   final DateTime? due;
 
@@ -45,6 +48,7 @@ class Todo extends Equatable {
   const Todo({
     required this.id,
     required this.title,
+    this.notes = '',
     this.due,
     this.times = const [],
     this.repeat,
@@ -56,6 +60,7 @@ class Todo extends Equatable {
 
   factory Todo.create(
     String title, {
+    String notes = '',
     DateTime? due,
     int? remindAt,
     List<int> times = const [],
@@ -63,6 +68,7 @@ class Todo extends Equatable {
   }) => Todo(
     id: newId(),
     title: title,
+    notes: notes,
     due: due,
     times: [?remindAt, ...times],
     repeat: repeat,
@@ -70,6 +76,7 @@ class Todo extends Equatable {
 
   Todo _copy({
     String? title,
+    String? notes,
     DateTime? Function()? due,
     List<int>? times,
     Repeat? Function()? repeat,
@@ -80,6 +87,7 @@ class Todo extends Equatable {
   }) => Todo(
     id: id,
     title: title ?? this.title,
+    notes: notes ?? this.notes,
     due: due == null ? this.due : due(),
     times: times ?? this.times,
     repeat: repeat == null ? this.repeat : repeat(),
@@ -132,11 +140,13 @@ class Todo extends Equatable {
 
   Todo edited({
     required String title,
+    required String notes,
     required DateTime? due,
     required List<int> times,
     required Repeat? repeat,
   }) => _copy(
     title: title,
+    notes: notes,
     due: () => due,
     times: times,
     repeat: () => repeat,
@@ -168,6 +178,7 @@ class Todo extends Equatable {
     return Todo(
       id: json['id'] ?? newId(),
       title: json['title'],
+      notes: json['notes'] ?? '',
       due: date('due'),
       // There used to be only one.
       times: List<int>.from(json['times'] ?? [?json['remindAt']]),
@@ -185,6 +196,7 @@ class Todo extends Equatable {
   Map<String, dynamic> toJson() => {
     'id': id,
     'title': title,
+    if (notes.isNotEmpty) 'notes': notes,
     'done': done,
     if (due != null) 'due': dayKey(due!),
     if (times.isNotEmpty) 'times': times,
@@ -200,6 +212,7 @@ class Todo extends Equatable {
   List<Object?> get props => [
     id,
     title,
+    notes,
     due,
     times,
     repeat,

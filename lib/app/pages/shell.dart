@@ -2,14 +2,17 @@ import 'dart:async';
 
 import 'package:get/get.dart';
 
+import '../controllers/calendar_controller.dart';
 import '../controllers/profile_controller.dart';
 import '../controllers/task_controller.dart';
 import '../core/material.dart';
 import '../core/theme.dart';
+import '../data/device.dart';
 import '../data/profile.dart';
 import '../data/reminders.dart';
 import '../widgets/catch_up_sheet.dart';
 import '../widgets/complete.dart';
+import '../widgets/import_sheet.dart';
 import '../widgets/pebble.dart';
 import '../widgets/task_sheet.dart';
 import '../widgets/todo_sheet.dart';
@@ -32,6 +35,7 @@ class _ShellState extends State<Shell> {
   final _tasks = Get.find<TaskController>();
   final _reminders = Get.find<ReminderService>();
   final _profile = Get.find<ProfileController>();
+  final _device = Get.find<DeviceService>();
   late final List<Worker> _workers;
   late final AppLifecycleListener _lifecycle;
   Timer? _nextReminder;
@@ -48,6 +52,7 @@ class _ShellState extends State<Shell> {
     super.initState();
     _workers = [
       ever(_reminders.events, _answer),
+      ever(_device.shared, _import),
       ever(_tasks.tasks, (_) => _waitForNext()),
       ever(_profile.profile, (_) => _drawPebble()),
     ];
@@ -56,10 +61,12 @@ class _ShellState extends State<Shell> {
         // Someone may have just changed what the app is allowed to do.
         _tasks.syncReminders();
         _waitForNext();
+        Get.find<CalendarController>().updateAll();
       },
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _answer(_reminders.events.value);
+      _import(_device.shared.value);
       _waitForNext();
     });
     _drawPebble();
@@ -104,6 +111,14 @@ class _ShellState extends State<Shell> {
       }
       _waitForNext();
     });
+  }
+
+  /// Offers to add what's in a file that another app opened with this one.
+  void _import(PickedFile? file) {
+    if (file == null || !mounted) return;
+    _device.shared.value = null;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    importFile(context, file);
   }
 
   void _answer(ReminderEvent? event) {

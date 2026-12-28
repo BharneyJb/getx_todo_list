@@ -267,6 +267,33 @@ class TaskController extends GetxController {
     return true;
   }
 
+  /// Adds, changes and removes several todos of one task at once.
+  void changeTodos(
+    int taskId, {
+    List<Todo> add = const [],
+    List<Todo> change = const [],
+    List<Todo> remove = const [],
+  }) {
+    final task = taskById(taskId);
+    if (task == null || (add.isEmpty && change.isEmpty && remove.isEmpty)) {
+      return;
+    }
+    final changed = {for (final todo in change) todo.id: todo};
+    final removed = {for (final todo in remove) todo.id};
+    _change(
+      taskId,
+      (task) => task.withTodos([
+        for (final todo in task.todos)
+          if (!removed.contains(todo.id)) changed[todo.id] ?? todo,
+        ...add,
+      ]),
+    );
+    removed.forEach(_reminders.cancel);
+    for (final todo in [...change, ...add]) {
+      _remind(todo, task);
+    }
+  }
+
   /// Saves an edited todo, moving it if [taskId] is a different task. Returns
   /// false if that task already has the same todo waiting to be done.
   bool editTodo(int taskId, Todo todo) {
@@ -274,7 +301,12 @@ class TaskController extends GetxController {
     final source = tasks.firstWhereOrNull(
       (task) => task.todos.any((other) => other.id == todo.id),
     );
-    if (target == null || source == null || _hasOpen(target, todo)) {
+    if (target == null || source == null) return false;
+    // A plan can hold the same todo for several days. That's fine until one is
+    // given another's name.
+    final old = source.todos.firstWhere((other) => other.id == todo.id);
+    if ((source.id != target.id || old.title != todo.title) &&
+        _hasOpen(target, todo)) {
       return false;
     }
     if (source.id == target.id) {

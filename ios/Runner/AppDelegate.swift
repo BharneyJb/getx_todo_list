@@ -15,5 +15,6 @@ import UIKit
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     Reminders.shared.connect(to: engineBridge.applicationRegistrar.messenger())
+    Device.shared.connect(to: engineBridge.applicationRegistrar.messenger())
   }
 }

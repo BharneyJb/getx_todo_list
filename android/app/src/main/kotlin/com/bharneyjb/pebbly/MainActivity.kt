@@ -28,6 +28,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private val keyguard get() = getSystemService(KeyguardManager::class.java)
     private var channel: MethodChannel? = null
+    private var device: Device? = null
 
     /** What someone last chose on a reminder, until the app asks for it. */
     private var choice: Pair<Int, String>? = null
@@ -83,6 +84,19 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "pebbly/reminders")
             .apply { setMethodCallHandler(::handle) }
+        device = Device(this, flutterEngine.dartExecutor.binaryMessenger)
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        device?.close()
+        device = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        device?.onActivityResult(requestCode, resultCode, data)
     }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -176,6 +190,7 @@ class MainActivity : FlutterActivity() {
         grantResults: IntArray,
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        device?.onRequestPermissionsResult(requestCode)
         if (requestCode != PERMISSION_REQUEST) return
         permissionResult?.success(
             grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED,
@@ -205,6 +220,7 @@ class MainActivity : FlutterActivity() {
         var inUse = false
             private set
 
+        // Device has 2 and 3.
         private const val PERMISSION_REQUEST = 1
     }
 }

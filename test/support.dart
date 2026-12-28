@@ -2,10 +2,13 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:get/get.dart';
+import 'package:getx_todo_list/app/controllers/calendar_controller.dart';
 import 'package:getx_todo_list/app/controllers/profile_controller.dart';
+import 'package:getx_todo_list/app/controllers/reader.dart';
 import 'package:getx_todo_list/app/controllers/task_controller.dart';
 import 'package:getx_todo_list/app/core/material.dart';
 import 'package:getx_todo_list/app/data/alarms.dart';
+import 'package:getx_todo_list/app/data/device.dart';
 import 'package:getx_todo_list/app/data/reminders.dart';
 import 'package:getx_todo_list/app/data/storage.dart';
 import 'package:getx_todo_list/app/data/task.dart';
@@ -95,17 +98,85 @@ class FakeReminders extends ReminderService {
   Future<void> cancelAll() async => scheduled.clear();
 }
 
+/// Stands in for the phone's files, calendars and voice.
+class FakeDevice extends DeviceService {
+  PickedFile? file;
+  bool calendarsAllowed = true;
+
+  /// The events in each calendar, by the calendar's name.
+  final inCalendar = <String, List<CalendarEvent>>{};
+  final opened = <Uri>[];
+
+  /// What was last read aloud, or null once it was stopped.
+  List<String>? reading;
+  int run = 0;
+
+  @override
+  bool get supported => true;
+
+  @override
+  Future<PickedFile?> pickFile() async => file;
+
+  @override
+  Future<bool> requestCalendars() async => calendarsAllowed;
+
+  @override
+  Future<List<PhoneCalendar>?> calendars() async => !calendarsAllowed
+      ? null
+      : [
+          for (final name in inCalendar.keys)
+            (id: name, name: name, account: 'Google'),
+        ];
+
+  @override
+  Future<List<CalendarEvent>?> events(
+    String calendar,
+    DateTime from,
+    DateTime to,
+  ) async => !calendarsAllowed
+      ? null
+      : (inCalendar[calendar]!
+            .where(
+              (event) =>
+                  !event.start.isBefore(from) && event.start.isBefore(to),
+            )
+            .toList()
+          ..sort((a, b) => a.start.compareTo(b.start)));
+
+  @override
+  Future<void> openLink(Uri link) async => opened.add(link);
+
+  @override
+  Future<bool> speak(
+    List<String> parts, {
+    required int run,
+    required double speed,
+  }) async {
+    reading = parts;
+    this.run = run;
+    return true;
+  }
+
+  @override
+  Future<void> stopSpeaking() async => reading = null;
+}
+
 /// Starts the app's controllers as a fresh launch would, reading [storage].
 TaskController launch(
   FakeStorage storage, {
   FakeReminders? reminders,
+  FakeDevice? device,
   DateTime? now,
 }) {
   Get.reset();
   Get.put<StorageService>(storage);
   Get.put<ReminderService>(reminders ?? FakeReminders());
+  Get.put<DeviceService>(device ?? FakeDevice());
   Get.put(ProfileController());
-  return Get.put(TaskController(now: () => now ?? testNow));
+  final tasks = Get.put(TaskController(now: () => now ?? testNow));
+  Get.put(CalendarController());
+  Get.put(Reader());
+  return tasks;
 }
 
 /// A saved list from the first version of the app.

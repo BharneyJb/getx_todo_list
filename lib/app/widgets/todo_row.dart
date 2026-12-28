@@ -8,14 +8,15 @@ import '../core/material.dart';
 import '../core/theme.dart';
 import '../data/task.dart';
 import '../data/todo.dart';
+import '../pages/note_page.dart';
 import 'complete.dart';
 import 'messages.dart';
 import 'stone_stack.dart';
 import 'todo_sheet.dart';
 import 'urgency_badge.dart';
 
-/// One todo. Tap the stone to complete it, the text to edit it, or swipe to
-/// delete it.
+/// One todo. Tap the stone to complete it, the text to edit it or read its
+/// notes, or swipe to delete it.
 class TodoRow extends StatefulWidget {
   final Task task;
   final Todo todo;
@@ -95,11 +96,13 @@ class _TodoRowState extends State<TodoRow> {
                 ),
                 Expanded(
                   child: InkWell(
-                    onTap: () => showTodoSheet(
-                      context,
-                      taskId: widget.task.id,
-                      todo: todo,
-                    ),
+                    onTap: () => todo.notes.isEmpty
+                        ? showTodoSheet(
+                            context,
+                            taskId: widget.task.id,
+                            todo: todo,
+                          )
+                        : Get.to(() => NotePage(todoId: todo.id)),
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 60),
                       child: Padding(
@@ -197,6 +200,15 @@ class _TodoRowState extends State<TodoRow> {
             Flexible(
               child: Text(times.map(describeTime).join(', '), style: style),
             ),
+          ],
+        ),
+      if (todo.notes.isNotEmpty)
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.notes_rounded, size: 15, color: muted),
+            const SizedBox(width: 4),
+            Flexible(child: Text('Notes', style: style)),
           ],
         ),
       if (widget.showTask && !todo.done)

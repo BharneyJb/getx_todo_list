@@ -9,6 +9,19 @@ Finish big things one small step at a time. Pebbly is a Flutter app for Android 
 
 A task can have a deadline, a priority and a category, and the most pressing tasks come first. A todo can repeat daily, weekly or monthly, with reminders at the times you choose. **Plan it for me** picks days and times for todos that don't have one. Reminders ring for about half a minute, or chime once if you prefer. On Android they fill the screen if the phone is locked, and your pebble hops on top of a small stack of stones if you're using another app. On an iPhone they are notifications with your pebble as the picture, because iOS doesn't let apps do either. An hour later, a check-in asks if the todo is done, needs more time or should move to tomorrow.
 
+A todo can hold notes, with links and `**bold**` words, and your phone can read them aloud. Todos can also come from somewhere else, through **Import** on the Tasks screen:
+
+- **Link a calendar** on the phone, or only its events with certain words in the title. They become todos with reminders, and changes follow whenever you open the app.
+- **Choose a file**: a calendar (`.ics`), a table (`.csv`) or plain text. You can also open one with Pebbly from another app.
+- **Paste a plan**, with a day and time before each todo and its notes indented below:
+
+  ```text
+  # Cyber class
+  5 Jan 9:00 AM Read about DNS
+    It turns names into addresses.
+  6 Jan 6 PM Go to class
+  ```
+
 Each todo you do sets a stone on its task's stack. When the stack is full, the task is finished.
 
 | Screen | What it's for |
@@ -29,7 +42,7 @@ flutter test
 cd android && ./gradlew :app:testDebugUnitTest
 ```
 
-The last line tests the Kotlin code behind reminders, once the app has been built.
+The last line tests the Kotlin code, once the app has been built.
 
 To run it on an iPhone, open `ios/Runner.xcworkspace` in Xcode once and choose your team under Signing & Capabilities. Then connect the phone and use `flutter run --release`. With a free Apple Account the app stops opening after 7 days, until you run it again. GitHub builds and tests the iPhone app on every pull request.
 
@@ -40,8 +53,8 @@ To build a version people can try in a browser, run `tool/build_demo.sh`. It ope
 - `lib/app/data`: what gets saved, plus storage, reminders and the planner
 - `lib/app/controllers`: the rules for tasks, todos, streaks and the profile
 - `lib/app/pages` and `lib/app/widgets`: the screens and what they're made of
-- `android/app/src/main/kotlin`: delivers reminders while the app is closed, with its own pop-up
-- `ios/Runner`: gives an iPhone its next 64 reminders, which is all it holds for an app. The rest follow when the app is opened
+- `android/app/src/main/kotlin`: delivers reminders while the app is closed, with its own pop-up, and reads files, calendars and notes
+- `ios/Runner`: gives an iPhone its next 64 reminders, which is all it holds for an app. The rest follow when the app is opened. `Device.swift` reads files, calendars and notes
 - `tool/render_brand.dart`: draws the icon, splash and notification images
 - `tool/make_sounds.py`: makes the two reminder sounds
 

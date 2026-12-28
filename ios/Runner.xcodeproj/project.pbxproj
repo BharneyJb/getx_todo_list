@@ -19,6 +19,7 @@
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		B75EC03DD5D3B09DB201D9A3 /* pebble_chime.wav in Resources */ = {isa = PBXBuildFile; fileRef = 42B8B078F4A3FA3524151AA0 /* pebble_chime.wav */; };
 		B99FD08B5BC666B873C1274B /* ReminderPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = C748BBFA84EECB7ACD4ABA9F /* ReminderPlan.swift */; };
+		D0D1D08B5BC666B873C1274B /* Device.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0D1BBFA84EECB7ACD4ABA9F /* Device.swift */; };
 		D56BF47C73D5902733343A54 /* Reminders.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE94A9C18552E89900F1ACBE /* Reminders.swift */; };
 		DBC926684478C97234FAEEA8 /* ReminderUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE6A4DA7CA3FEC9D64D5B592 /* ReminderUITests.swift */; };
 /* End PBXBuildFile section */
@@ -77,6 +78,7 @@
 		AE6A4DA7CA3FEC9D64D5B592 /* ReminderUITests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReminderUITests.swift; sourceTree = "<group>"; };
 		BE94A9C18552E89900F1ACBE /* Reminders.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Reminders.swift; sourceTree = "<group>"; };
 		C748BBFA84EECB7ACD4ABA9F /* ReminderPlan.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReminderPlan.swift; sourceTree = "<group>"; };
+		D0D1BBFA84EECB7ACD4ABA9F /* Device.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Device.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -154,6 +156,7 @@
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				BE94A9C18552E89900F1ACBE /* Reminders.swift */,
 				C748BBFA84EECB7ACD4ABA9F /* ReminderPlan.swift */,
+				D0D1BBFA84EECB7ACD4ABA9F /* Device.swift */,
 				ACA20A984E8F7062C25C821F /* Sounds */,
 			);
 			path = Runner;
@@ -375,6 +378,7 @@
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 				D56BF47C73D5902733343A54 /* Reminders.swift in Sources */,
 				B99FD08B5BC666B873C1274B /* ReminderPlan.swift in Sources */,
+				D0D1D08B5BC666B873C1274B /* Device.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

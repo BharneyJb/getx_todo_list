@@ -55,11 +55,13 @@ class DemoReminders extends ReminderService {
 
 List<Task> sampleTasks(DateTime today) {
   DateTime day(int offset) => addDays(today, offset);
-  Todo todo(String title, {int? due, int? remindAt}) => Todo.create(
-    title,
-    due: due == null ? null : day(due),
-    remindAt: remindAt,
-  );
+  Todo todo(String title, {int? due, int? remindAt, String notes = ''}) =>
+      Todo.create(
+        title,
+        notes: notes,
+        due: due == null ? null : day(due),
+        remindAt: remindAt,
+      );
   Todo done(String title, int daysAgo) =>
       Todo.create(title).completed(day(-daysAgo));
   Task task(
@@ -96,7 +98,16 @@ List<Task> sampleTasks(DateTime today) {
         done('Pick four projects', 5),
         done('Write the about page', 1),
         done('Choose a domain', 0),
-        todo('Record a demo video', due: 0, remindAt: 18 * 60),
+        todo(
+          'Record a demo video',
+          due: 0,
+          remindAt: 18 * 60,
+          notes:
+              '**Show three things**\n'
+              '- What the app is for\n'
+              '- The part I’m proudest of\n'
+              '- How to try it',
+        ),
         todo('Ask Tobi for feedback', due: 1),
       ],
       deadline: 2,

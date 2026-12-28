@@ -41,6 +41,7 @@ class _TodoSheet extends StatefulWidget {
 class _TodoSheetState extends State<_TodoSheet> {
   final _tasks = Get.find<TaskController>();
   late final _title = TextEditingController(text: widget.todo?.title);
+  late final _notes = TextEditingController(text: widget.todo?.notes);
   late int? _taskId = widget.taskId ?? _tasks.tasks.firstOrNull?.id;
   late DateTime? _due = widget.todo == null ? widget.due : widget.todo!.due;
   late List<int> _times = widget.todo?.times ?? const [];
@@ -50,11 +51,13 @@ class _TodoSheetState extends State<_TodoSheet> {
   @override
   void dispose() {
     _title.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
   void _save() {
     final title = _title.text.trim();
+    final notes = _notes.text.trim();
     final taskId = _taskId;
     if (title.isEmpty) {
       setState(() => _error = 'Write what needs doing');
@@ -70,11 +73,23 @@ class _TodoSheetState extends State<_TodoSheet> {
     final saved = old == null
         ? _tasks.addTodo(
             taskId,
-            Todo.create(title, due: due, times: _times, repeat: _repeat),
+            Todo.create(
+              title,
+              notes: notes,
+              due: due,
+              times: _times,
+              repeat: _repeat,
+            ),
           )
         : _tasks.editTodo(
             taskId,
-            old.edited(title: title, due: due, times: _times, repeat: _repeat),
+            old.edited(
+              title: title,
+              notes: notes,
+              due: due,
+              times: _times,
+              repeat: _repeat,
+            ),
           );
     if (saved) {
       Navigator.pop(context);
@@ -213,6 +228,15 @@ class _TodoSheetState extends State<_TodoSheet> {
             errorText: _error,
             errorMaxLines: 3,
           ),
+        ),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _notes,
+          minLines: 1,
+          maxLines: 8,
+          keyboardType: TextInputType.multiline,
+          textCapitalization: TextCapitalization.sentences,
+          decoration: const InputDecoration(hintText: 'Notes (optional)'),
         ),
         const _Label('Part of which task?'),
         Wrap(

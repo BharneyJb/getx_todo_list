@@ -85,6 +85,7 @@ void main() {
       tasks.addTodo(from.id, todo);
       final edited = todo.edited(
         title: 'Run 5k',
+        notes: '',
         due: testToday,
         times: const [],
         repeat: null,

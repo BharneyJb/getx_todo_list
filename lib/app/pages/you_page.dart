@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
+import '../controllers/calendar_controller.dart';
 import '../controllers/profile_controller.dart';
 import '../controllers/task_controller.dart';
 import '../core/dates.dart';
@@ -12,6 +13,7 @@ import '../widgets/choice.dart';
 import '../widgets/messages.dart';
 import '../widgets/pebble.dart';
 import '../widgets/reminder_setup.dart';
+import 'import_page.dart';
 import 'privacy_page.dart';
 
 /// Everything someone can make their own.
@@ -28,6 +30,7 @@ class YouPage extends StatelessWidget {
       action: 'Erase',
     );
     if (!sure) return;
+    Get.find<CalendarController>().links.clear();
     Get.find<TaskController>().eraseEverything();
     // Without a finished profile, the app goes back to the welcome screens.
     Get.find<ProfileController>().save(const Profile());
@@ -162,6 +165,14 @@ class YouPage extends StatelessWidget {
                         onChanged: (on) => profile.copyWith(weeklyReport: on),
                       ),
                     ],
+                  ),
+                ),
+                const _Heading('From somewhere else'),
+                _Panel(
+                  padding: EdgeInsets.zero,
+                  child: _Link(
+                    'Import a plan or link a calendar',
+                    () => Get.to(() => const ImportPage()),
                   ),
                 ),
                 const _Heading('Appearance'),

@@ -13,6 +13,7 @@ import '../data/reminders.dart';
 import '../widgets/complete.dart';
 import '../widgets/pebble.dart';
 import '../widgets/urgency_badge.dart';
+import 'note_page.dart';
 
 /// A reminder that fills the screen, with the person's pebble jumping for
 /// attention. It can show on top of the lock screen, so it says nothing about
@@ -65,6 +66,12 @@ class _ReminderPageState extends State<ReminderPage>
     _answer(
       (navigator, item) => completeTodo(navigator, item.task.id, item.todo),
     );
+  }
+
+  /// Opens the notes, which stay behind the lock screen.
+  void _readNotes() {
+    Navigator.pop(context);
+    Get.to(() => NotePage(todoId: widget.todoId));
   }
 
   /// Leaves the page and then does something with the todo.
@@ -189,6 +196,13 @@ class _ReminderPageState extends State<ReminderPage>
                             ),
                           ),
                           const SizedBox(height: 6),
+                          if (item != null && item.todo.notes.isNotEmpty)
+                            TextButton.icon(
+                              style: TextButton.styleFrom(foregroundColor: ink),
+                              onPressed: _readNotes,
+                              icon: const Icon(Icons.notes_rounded),
+                              label: const Text('Read the notes'),
+                            ),
                           for (final row in [
                             [
                               ('Snooze 10 min', () => _answer(snoozeTodo)),
