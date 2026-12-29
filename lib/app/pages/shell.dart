@@ -80,6 +80,9 @@ class _ShellState extends State<Shell> {
     final (stone, face) = (_profile.value.stone, _profile.value.face);
     if (!_reminders.supported || _drawn == (stone, face)) return;
     _drawn = (stone, face);
+    // On some phones, drawing a picture before there is anything on screen can
+    // leave the app stuck on its splash screen.
+    await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
     final color = stoneColors[stone];
     await _reminders.savePebble(
       awake: await pebbleImage(color, face),

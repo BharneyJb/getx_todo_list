@@ -7,6 +7,7 @@ import '../core/dates.dart';
 import '../core/material.dart';
 import '../core/theme.dart';
 import '../data/profile.dart';
+import '../data/reminders.dart';
 import '../widgets/buddy_editor.dart';
 import '../widgets/choice.dart';
 import '../widgets/messages.dart';
@@ -200,6 +201,7 @@ class YouPage extends StatelessWidget {
                         'Open source licences',
                         () => showLicensePage(context: context),
                       ),
+                      const _ProblemReport(),
                       _Link('Erase everything', () => _erase(context)),
                     ],
                   ),
@@ -297,6 +299,33 @@ class _Link extends StatelessWidget {
       title: Text(text, style: context.text.bodyLarge),
       trailing: Icon(Icons.chevron_right_rounded, color: context.colors.muted),
     ),
+  );
+}
+
+/// Copies what the app was doing when it got stuck, if it ever did.
+class _ProblemReport extends StatefulWidget {
+  const _ProblemReport();
+
+  @override
+  State<_ProblemReport> createState() => _ProblemReportState();
+}
+
+class _ProblemReportState extends State<_ProblemReport> {
+  late final _report = Get.find<ReminderService>().problemReport();
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _report,
+    builder: (context, snapshot) {
+      final report = snapshot.data;
+      if (report == null) return const SizedBox.shrink();
+      return _Link('Copy problem report', () async {
+        await Clipboard.setData(ClipboardData(text: report));
+        if (context.mounted) {
+          showMessage(context, 'Copied. It has no names or todos in it.');
+        }
+      });
+    },
   );
 }
 

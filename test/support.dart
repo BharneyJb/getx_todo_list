@@ -61,6 +61,12 @@ class FakeReminders extends ReminderService {
     required Uint8List blinking,
   }) async {}
 
+  /// What the app was doing when it got stuck.
+  String? problem;
+
+  @override
+  Future<String?> problemReport() async => problem;
+
   @override
   Future<void> leaveLockScreen() async {}
 

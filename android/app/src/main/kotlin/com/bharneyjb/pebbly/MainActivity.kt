@@ -32,10 +32,19 @@ class MainActivity : FlutterActivity() {
     /** What someone last chose on a reminder, until the app asks for it. */
     private var choice: Pair<Int, String>? = null
 
+    /** The same, but kept in case the app has to start again. */
+    private var lastChoice: Pair<Int, String>? = null
+
+    private lateinit var watch: StartupWatch
+
     /** Waits for someone to answer the notification permission. */
     private var permissionResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        watch = StartupWatch(this) {
+            lastChoice?.let { (id, action) -> ReminderNotification.intent(this, id, action) }
+                ?: packageManager.getLaunchIntentForPackage(packageName)!!
+        }
         // Before super, which starts the app that asks for the choice. An
         // intent from the recent apps list has been dealt with already.
         val old = (intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
@@ -51,6 +60,8 @@ class MainActivity : FlutterActivity() {
 
     private fun receive(intent: Intent?) {
         val (id, action) = ReminderNotification.choiceIn(intent) ?: return
+        lastChoice = id to action
+        watch.note("opened by $action")
         if (action == ReminderNotification.RING) {
             choice = id to ReminderNotification.OPEN
             if (keyguard.isKeyguardLocked) showOverLockScreen(true)
@@ -63,13 +74,28 @@ class MainActivity : FlutterActivity() {
     override fun onResume() {
         super.onResume()
         inUse = true
+        watch.onResume()
         if (!keyguard.isKeyguardLocked) showOverLockScreen(false)
     }
 
     override fun onPause() {
         inUse = false
+        watch.onPause()
         super.onPause()
     }
+
+    override fun onDestroy() {
+        watch.finish()
+        super.onDestroy()
+    }
+
+    override fun onFlutterUiDisplayed() {
+        super.onFlutterUiDisplayed()
+        watch.finish()
+    }
+
+    override fun getFlutterEngineFlags(): List<String> = super.getFlutterEngineFlags() +
+        if (StartupWatch.drawsSafely(this)) listOf("--enable-impeller=false") else emptyList()
 
     override fun onStop() {
         super.onStop()
@@ -86,6 +112,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
+        watch.note(call.method)
         when (call.method) {
             "takeChoice" -> {
                 result.success(choice?.let { mapOf("id" to it.first, "action" to it.second) })
@@ -151,6 +178,11 @@ class MainActivity : FlutterActivity() {
                 PebbleImages.save(this, call.argument("awake")!!, call.argument("blinking")!!)
                 result.success(null)
             }
+            "startFailed" -> {
+                watch.note(call.arguments as String)
+                result.success(null)
+            }
+            "problemReport" -> result.success(StartupWatch.report(this))
             else -> result.notImplemented()
         }
     }

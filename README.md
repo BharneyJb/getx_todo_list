@@ -31,6 +31,8 @@ cd android && ./gradlew :app:testDebugUnitTest
 
 The last line tests the Kotlin code behind reminders, once the app has been built.
 
+On each pull request, GitHub also answers reminders in Android emulators, with the app closed in every way it can be. `tool/test_android_reminders.py` does the tapping.
+
 To run it on an iPhone, open `ios/Runner.xcworkspace` in Xcode once and choose your team under Signing & Capabilities. Then connect the phone and use `flutter run --release`. With a free Apple Account the app stops opening after 7 days, until you run it again. GitHub builds and tests the iPhone app on every pull request.
 
 To build a version people can try in a browser, run `tool/build_demo.sh`. It opens on sample tasks and starts again on every visit. Reminders can be seen there, but only the phone apps send them.

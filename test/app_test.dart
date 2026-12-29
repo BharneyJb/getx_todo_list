@@ -488,6 +488,47 @@ void main() {
     expect(find.text('Morning, Ada'), findsOneWidget);
   });
 
+  testWidgets('a problem report can be copied, if there is one', (
+    tester,
+  ) async {
+    await openApp(tester);
+    await tester.tap(find.text('You'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Erase everything'),
+      300,
+      scrollable: find.byType(Scrollable).hitTestable().first,
+    );
+    expect(find.text('Copy problem report'), findsNothing);
+
+    reminders.problem = 'Stuck while opening';
+    await tester.pumpWidget(const SizedBox());
+    await openApp(tester);
+    await tester.tap(find.text('You'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Erase everything'),
+      300,
+      scrollable: find.byType(Scrollable).hitTestable().first,
+    );
+    await tester.ensureVisible(find.text('Copy problem report'));
+    await tester.pumpAndSettle();
+    String? copied;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      },
+    );
+    await tester.tap(find.text('Copy problem report'));
+    await tester.pump();
+    expect(copied, 'Stuck while opening');
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('erasing everything returns to the welcome screens', (
     tester,
   ) async {
