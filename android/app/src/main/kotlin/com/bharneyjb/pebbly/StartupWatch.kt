@@ -59,33 +59,14 @@ class StartupWatch(private val activity: Activity, private val restart: () -> In
     private fun stuck() {
         val again = activity.intent.getBooleanExtra(RESTARTED, false)
         saveReport(activity, again, steps.toList())
-        if (again) {
-            Handler(Looper.getMainLooper()).post { if (!over) explain() }
-            return
+        val next = Intent(activity, RestartActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            .putExtra(RestartActivity.PROCESS, Process.myPid())
+        if (!again) {
+            saved(activity).edit().putLong(SAFER_FOR, version(activity)).commit()
+            next.putExtra(RestartActivity.NEXT, restart().putExtra(RESTARTED, true))
         }
-        saved(activity).edit().putLong(SAFER_FOR, version(activity)).commit()
-        activity.startActivity(
-            Intent(activity, RestartActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-                .putExtra(RestartActivity.PROCESS, Process.myPid())
-                .putExtra(RestartActivity.NEXT, restart().putExtra(RESTARTED, true)),
-        )
-    }
-
-    private fun explain() {
-        AlertDialog.Builder(activity)
-            .setTitle("Pebbly couldn’t open")
-            .setMessage(
-                "Your tasks are still saved on this phone. Restarting the phone may help. " +
-                    "If it doesn’t, copy the details and send them to the developer.",
-            )
-            .setPositiveButton("Copy details") { _, _ ->
-                activity.getSystemService(ClipboardManager::class.java)
-                    .setPrimaryClip(ClipData.newPlainText("Pebbly", report(activity)))
-            }
-            .setNegativeButton("Close") { _, _ -> activity.finish() }
-            .setCancelable(false)
-            .show()
+        activity.startActivity(next)
     }
 
     companion object {
@@ -142,8 +123,9 @@ class StartupWatch(private val activity: Activity, private val restart: () -> In
 }
 
 /**
- * Closes the stuck app and opens it again. It has a process of its own, because
- * an app can't reliably do that to itself.
+ * Closes the stuck app and opens it again, or says that it can't be opened. It
+ * has a process of its own, because an app can't reliably restart itself. The
+ * message can't come from the stuck app either: its splash screen would hide it.
  */
 class RestartActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -151,11 +133,31 @@ class RestartActivity : Activity() {
         Process.killProcess(intent.getIntExtra(PROCESS, 0))
         @Suppress("DEPRECATION") // The new way needs Android 13.
         val next = intent.getParcelableExtra<Intent>(NEXT)
+        if (next == null) {
+            explain()
+            return
+        }
         startActivity(
-            next?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
+            next.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK),
         )
         finish()
         Runtime.getRuntime().exit(0)
+    }
+
+    private fun explain() {
+        AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Light_Dialog_Alert)
+            .setTitle("Pebbly couldn’t open")
+            .setMessage(
+                "Your tasks are still saved on this phone. Restarting the phone may help. " +
+                    "If it doesn’t, copy the details and send them to the developer.",
+            )
+            .setPositiveButton("Copy details") { _, _ ->
+                getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText("Pebbly", StartupWatch.report(this)))
+            }
+            .setNegativeButton("Close", null)
+            .setOnDismissListener { finish() }
+            .show()
     }
 
     companion object {

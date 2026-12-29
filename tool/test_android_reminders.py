@@ -260,6 +260,9 @@ def test_stuck(failed):
     shell(f"am force-stop {APP}; rm {saved}* && mkdir {saved}")
     shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
     expect("stuck-twice", "couldn’t open", failed, longest=50)
+    # The splash screen would hide a message from the app itself.
+    if "RestartActivity" not in shell("dumpsys activity activities | grep -i resumed"):
+        failed.append("stuck-twice (message hidden)")
     shell(f"rmdir {saved}; rm {DATA}/shared_prefs/startup.xml")
 
 
