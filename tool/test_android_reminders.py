@@ -170,6 +170,88 @@ def opened():
     return APP in text and ("Progress" in text or "is done" in text)
 
 
+def locked(locks, starts):
+    """Yields a name and a function for each start that is hidden at first."""
+    for lock in locks:
+        for how in ["never opened", "back", "killed", "home"]:
+            for action in ["done", "ring"]:
+                def start(how=how, action=action, lock=lock):
+                    close_app(how)
+                    if lock == "asleep":
+                        shell("input keyevent SLEEP")
+                        time.sleep(3)
+                    else:
+                        shell("input keyevent SLEEP")
+                        time.sleep(2)
+                        shell("input keyevent WAKEUP")
+                        time.sleep(1)
+                    shell(f"am start -a {APP}.REMINDER_{action} "
+                          "-c android.intent.category.LAUNCHER -f 0x10000000 "
+                          f"-n {APP}/.MainActivity --ei todoId 1001")
+                    time.sleep(6)
+                    report(f"{lock}-{how}-{action}-before", screenshot())
+                    unlock()
+                yield f"{lock}-{how}-{action}".replace(" ", "-"), start
+    for wait in starts:
+        for how in ["never opened", "back", "killed"]:
+            def start(how=how, wait=wait):
+                close_app(how)
+                tap_notification(1001)
+                time.sleep(wait)
+                shell("input keyevent HOME")
+                time.sleep(4)
+                shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+            yield f"left-after-{wait}s-{how}".replace(" ", "-"), start
+
+
+def unlock():
+    shell("input keyevent WAKEUP")
+    time.sleep(1)
+    shell("wm dismiss-keyguard", check=False)
+    time.sleep(2)
+    shell("input text 1234")
+    shell("input keyevent ENTER")
+    time.sleep(2)
+
+
+def check(name, failed, show=False):
+    """Waits for the app to open, and says why if it doesn't."""
+    start = time.time()
+    time.sleep(2)
+    while not (ok := opened()) and time.time() - start < SPLASH_WAIT:
+        time.sleep(2)
+    print(f"{'ok  ' if ok else 'FAIL'} {name} {time.time() - start:.0f}s", flush=True)
+    if ok and not show:
+        return
+    report(name, screenshot())
+    if ok:
+        return
+    failed.append(name)
+    print(shell("logcat -d -v brief flutter:V AndroidRuntime:E "
+                "DEBUG:V WindowManager:W libc:F *:S | tail -60"))
+    print(shell("dumpsys activity activities | grep -A12 "
+                f"'Hist .*{APP}' | head -30", check=False))
+    # Where each thread is waiting.
+    shell(f"kill -3 $(pidof {APP})", check=False)
+    time.sleep(3)
+    print(shell("cat $(ls -t /data/anr/* | head -1) | "
+                "grep -A25 '\"main\"' | head -40", check=False))
+    print(shell(f"debuggerd -b $(pidof {APP}) | head -150", check=False), flush=True)
+
+
+def explore(failed):
+    shell("locksettings set-pin 1234", check=False)
+    for name, start in locked(["awake", "asleep"], [0.1, 0.4, 0.8, 1.5]):
+        shell(f"am force-stop {APP}")
+        unlock()
+        shell("logcat -c", check=False)
+        shell("input keyevent HOME")
+        save_todos(1001, 1)
+        start()
+        check(name, failed, show=True)
+    shell("locksettings clear --old 1234", check=False)
+
+
 def main():
     adb("root")
     time.sleep(3)
@@ -178,6 +260,9 @@ def main():
     shell(f"appops set {APP} SYSTEM_ALERT_WINDOW allow")
     shell(f"appops set {APP} SCHEDULE_EXACT_ALARM allow", check=False)
     failed = []
+    explore(failed)
+    if len(sys.argv) > 2:
+        raise SystemExit(f"{len(failed)} failed: {', '.join(failed)}")
     for how in ["never opened", "home", "back", "killed"]:
         for via in ["popup", "notification"]:
             for id, title in [(1001, "Record a demo"), (1002, "Take a walk"),
