@@ -62,4 +62,4 @@ jobs:
       - name: Answer reminders
         run: |
           python3 -m pip install -q pillow
-          python3 tool/test_android_reminders.py build/app/outputs/flutter-apk/app-release.apk explore
+          python3 tool/test_android_reminders.py build/app/outputs/flutter-apk/app-release.apk

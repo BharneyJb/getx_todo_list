@@ -43,7 +43,8 @@ class ReminderService extends GetxService {
     _phone.setMethodCallHandler((call) async {
       if (call.method == 'chosen') await _takeChoice();
     });
-    await _takeChoice();
+    // The app must open even if the phone is slow to answer.
+    await _takeChoice().timeout(const Duration(seconds: 2), onTimeout: () {});
     return this;
   }
 
@@ -97,6 +98,22 @@ class ReminderService extends GetxService {
   Future<void> leaveLockScreen() async {
     if (_onAndroid) await _tell('leaveLockScreen');
   }
+
+  // Problems
+
+  /// Notes why the app couldn't start, for [problemReport].
+  static Future<void> startFailed(Object error, StackTrace stack) async {
+    if (!_onAndroid) return;
+    // Errors about saved data can quote it, so only their kind is kept.
+    await _phone.invokeMethod<void>(
+      'startFailed',
+      '${error.runtimeType}\n${'$stack'.split('\n').take(12).join('\n')}',
+    );
+  }
+
+  /// What the app was doing when it last got stuck while opening, or null.
+  Future<String?> problemReport() async =>
+      _onAndroid ? _phone.invokeMethod<String>('problemReport') : null;
 
   // Scheduling
 

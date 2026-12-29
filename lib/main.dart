@@ -15,6 +15,15 @@ const appName = 'Pebbly';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await _start();
+  } catch (error, stack) {
+    await ReminderService.startFailed(error, stack);
+    rethrow;
+  }
+}
+
+Future<void> _start() async {
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([
       'Lexend',

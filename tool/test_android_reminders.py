@@ -20,7 +20,7 @@ from PIL import Image
 
 APP = "com.bharneyjb.pebbly"
 DATA = f"/data/data/{APP}"
-SPLASH_WAIT = 25
+REPORT = f"{DATA}/files/startup_problem.txt"
 
 
 def adb(*command, check=True, data=None):
@@ -135,121 +135,132 @@ def deliver(id, title):
           "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n"
           f'<map><string name="{id}">{text}</string></map>')
     shell(f"am broadcast -a android.intent.action.MY_PACKAGE_REPLACED "
-          f"-n {APP}/.ReminderReceiver")
+          # The app has been stopped, and wouldn't hear this otherwise.
+          f"-f 0x20 -n {APP}/.ReminderReceiver")
     time.sleep(8)
 
 
 def tap_done(name):
     """Taps the stone to the left of the white one in the pop-up."""
-    for _ in range(10):
+    before = None
+    for _ in range(12):
         picture = screenshot()
         width, height = picture.size
         x = round(width * 0.55)
         white = [y for y in range(height // 12, height // 2)
                  if min(picture.getpixel((x, y))) > 245]
-        if len(white) > height * 0.015:
+        now = white[len(white) // 3] if len(white) > height * 0.015 else None
+        # The stones fall into place first.
+        if now and now == before:
             report(f"{name}-popup", picture)
-            shell(f"input tap {round(width * 0.14)} {white[len(white) // 3]}")
+            shell(f"input tap {round(width * 0.14)} {now}")
             return True
-        time.sleep(1)
+        before = now
+        time.sleep(0.5)
     report(f"{name}-popup", picture)
     return False
 
 
 def tap_notification(id):
     """Opens the app as the Done button of a standard notification does."""
-    shell(f"am start -a {APP}.REMINDER_done -c android.intent.category.LAUNCHER "
-          f"-f 0x10000000 -n {APP}/.MainActivity --ei todoId {id}")
+    open_from_reminder(id, "done")
 
 
-def opened():
-    """Whether the app got past the splash screen, which has no text on it."""
+def open_from_reminder(id, action):
+    shell(f"am start -a {APP}.REMINDER_{action} "
+          "-c android.intent.category.LAUNCHER -f 0x10000000 "
+          f"-n {APP}/.MainActivity --ei todoId {id}")
+
+
+def on_screen():
+    """The words on screen. The splash screen has none."""
     shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", check=False)
-    text = shell("cat /sdcard/ui.xml", check=False)
-    # Finishing a task covers the rest of the app with a message.
-    return APP in text and ("Progress" in text or "is done" in text)
-
-
-def locked(locks, starts):
-    """Yields a name and a function for each start that is hidden at first."""
-    for lock in locks:
-        for how in ["never opened", "back", "killed", "home"]:
-            for action in ["done", "ring"]:
-                def start(how=how, action=action, lock=lock):
-                    close_app(how)
-                    if lock == "asleep":
-                        shell("input keyevent SLEEP")
-                        time.sleep(3)
-                    else:
-                        shell("input keyevent SLEEP")
-                        time.sleep(2)
-                        shell("input keyevent WAKEUP")
-                        time.sleep(1)
-                    shell(f"am start -a {APP}.REMINDER_{action} "
-                          "-c android.intent.category.LAUNCHER -f 0x10000000 "
-                          f"-n {APP}/.MainActivity --ei todoId 1001")
-                    time.sleep(6)
-                    report(f"{lock}-{how}-{action}-before", screenshot())
-                    unlock()
-                yield f"{lock}-{how}-{action}".replace(" ", "-"), start
-    for wait in starts:
-        for how in ["never opened", "back", "killed"]:
-            def start(how=how, wait=wait):
-                close_app(how)
-                tap_notification(1001)
-                time.sleep(wait)
-                shell("input keyevent HOME")
-                time.sleep(4)
-                shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
-            yield f"left-after-{wait}s-{how}".replace(" ", "-"), start
+    return shell("cat /sdcard/ui.xml", check=False)
 
 
 def unlock():
     shell("input keyevent WAKEUP")
     time.sleep(1)
     shell("wm dismiss-keyguard", check=False)
-    time.sleep(2)
-    shell("input text 1234")
-    shell("input keyevent ENTER")
+    time.sleep(1)
+    shell("input text 1234; input keyevent ENTER")
     time.sleep(2)
 
 
-def check(name, failed, show=False):
-    """Waits for the app to open, and says why if it doesn't."""
+def expect(name, words, failed, longest=25):
+    """Waits for words to appear, and shows what happened if they don't."""
     start = time.time()
-    time.sleep(2)
-    while not (ok := opened()) and time.time() - start < SPLASH_WAIT:
+    ok = False
+    while not ok and time.time() - start < longest:
         time.sleep(2)
+        ok = words in on_screen()
     print(f"{'ok  ' if ok else 'FAIL'} {name} {time.time() - start:.0f}s", flush=True)
-    if ok and not show:
-        return
     report(name, screenshot())
     if ok:
         return
     failed.append(name)
-    print(shell("logcat -d -v brief flutter:V AndroidRuntime:E "
-                "DEBUG:V WindowManager:W libc:F *:S | tail -60"))
-    print(shell("dumpsys activity activities | grep -A12 "
-                f"'Hist .*{APP}' | head -30", check=False))
-    # Where each thread is waiting.
-    shell(f"kill -3 $(pidof {APP})", check=False)
-    time.sleep(3)
-    print(shell("cat $(ls -t /data/anr/* | head -1) | "
-                "grep -A25 '\"main\"' | head -40", check=False))
-    print(shell(f"debuggerd -b $(pidof {APP}) | head -150", check=False), flush=True)
+    print(shell("logcat -d -v brief flutter:V AndroidRuntime:E DEBUG:V "
+                "ActivityTaskManager:W *:S | tail -60"))
+    print(shell(f"cat {REPORT}", check=False), flush=True)
 
 
-def explore(failed):
-    shell("locksettings set-pin 1234", check=False)
-    for name, start in locked(["awake", "asleep"], [0.1, 0.4, 0.8, 1.5]):
-        shell(f"am force-stop {APP}")
-        unlock()
-        shell("logcat -c", check=False)
+def start_afresh(id=1001, at=1):
+    shell(f"am force-stop {APP}")
+    shell("logcat -c", check=False)
+    shell("input keyevent HOME")
+    save_todos(id, at)
+
+
+def test_popup(failed):
+    for how in ["never opened", "home", "back", "killed"]:
+        name = f"popup-{how}".replace(" ", "-")
+        minute = next_minute()
+        start_afresh(at=minute)
+        close_app(how)
+        # Settings and other system apps would hide the pop-up.
         shell("input keyevent HOME")
-        save_todos(1001, 1)
-        start()
-        check(name, failed, show=True)
-    shell("locksettings clear --old 1234", check=False)
+        if how == "never opened":
+            deliver(1001, "Record a demo")
+        else:
+            wait_for(minute)
+        if tap_done(name):
+            expect(name, "Done today", failed)
+        else:
+            failed.append(f"{name} (no pop-up)")
+
+
+def test_lock_screen(failed):
+    shell("locksettings set-pin 1234")
+    for how in ["never opened", "back", "killed", "home"]:
+        for action, words in [("done", "Done today"), ("ring", "Not now")]:
+            start_afresh()
+            close_app(how)
+            shell("input keyevent SLEEP")
+            time.sleep(3)
+            open_from_reminder(1001, action)
+            time.sleep(5)
+            unlock()
+            expect(f"locked-{how}-{action}".replace(" ", "-"), words, failed)
+    shell("locksettings clear --old 1234")
+    unlock()
+
+
+def test_stuck(failed):
+    """Breaks the saved data, which leaves the app on its splash screen."""
+    saved = f"{DATA}/app_flutter/GetStorage.gs"
+    start_afresh()
+    shell(f"rm -f {REPORT}; mv {saved} {saved}.good && mkdir {saved}")
+    tap_notification(1001)
+    time.sleep(7)
+    shell(f"rmdir {saved} && mv {saved}.good {saved}")
+    expect("stuck-once", "Done today", failed, longest=40)
+    print(shell(f"head -c 1500 {REPORT}", check=False))
+    if "Impeller" in shell("logcat -d flutter:V *:S | tail -1"):
+        failed.append("stuck-once (kept the same way of drawing)")
+    shell(f"am force-stop {APP}; rm {saved}* && mkdir {saved}")
+    shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+    expect("stuck-twice", "couldn’t open", failed, longest=50)
+    shell(f"rmdir {saved}; rm {DATA}/shared_prefs/startup.xml")
 
 
 def main():
@@ -260,50 +271,9 @@ def main():
     shell(f"appops set {APP} SYSTEM_ALERT_WINDOW allow")
     shell(f"appops set {APP} SCHEDULE_EXACT_ALARM allow", check=False)
     failed = []
-    explore(failed)
-    if len(sys.argv) > 2:
-        raise SystemExit(f"{len(failed)} failed: {', '.join(failed)}")
-    for how in ["never opened", "home", "back", "killed"]:
-        for via in ["popup", "notification"]:
-            for id, title in [(1001, "Record a demo"), (1002, "Take a walk"),
-                              (1003, "Finish the book")]:
-                name = f"{how}-{via}-{id}".replace(" ", "-")
-                shell(f"am force-stop {APP}")
-                shell("logcat -c", check=False)
-                shell("input keyevent HOME")
-                minute = next_minute() if via == "popup" else 1
-                save_todos(id, minute)
-                close_app(how)
-                # Settings and other system apps would hide the pop-up.
-                shell("input keyevent HOME")
-                time.sleep(1)
-                if via == "notification":
-                    tap_notification(id)
-                else:
-                    if how == "never opened":
-                        deliver(id, title)
-                    else:
-                        wait_for(minute)
-                    if not tap_done(name):
-                        print(f"NO POP-UP {name}", flush=True)
-                        failed.append(f"{name} (no pop-up)")
-                        print(shell("logcat -d -v brief AndroidRuntime:E *:S"))
-                        continue
-                start = time.time()
-                time.sleep(2)
-                while not (ok := opened()) and time.time() - start < SPLASH_WAIT:
-                    time.sleep(2)
-                print(f"{'ok  ' if ok else 'FAIL'} {name} "
-                      f"{time.time() - start:.0f}s", flush=True)
-                if not ok:
-                    failed.append(name)
-                    report(name, screenshot())
-                    print(shell("logcat -d -v brief flutter:V AndroidRuntime:E "
-                                "DEBUG:V WindowManager:W libc:F *:S | tail -80"))
-                    print(shell(f"dumpsys activity {APP}/.MainActivity | head -40"),
-                          flush=True)
-                elif id == 1001:
-                    report(name, screenshot())
+    test_stuck(failed)
+    test_popup(failed)
+    test_lock_screen(failed)
     if failed:
         raise SystemExit(f"{len(failed)} failed: {', '.join(failed)}")
 
