@@ -58,11 +58,15 @@ def report(name, picture):
     print(f"PICTURE {name} {base64.b64encode(out.getvalue()).decode()}", flush=True)
 
 
-def save_todos():
+def save_todos(id, at):
+    """Saves three todos, and a reminder at a minute of today for one."""
     today = datetime.date.fromisoformat(shell("date +%Y-%m-%d"))
 
-    def todo(id, title, **more):
-        return {"id": id, "title": title, "done": False, "due": f"{today}", **more}
+    def todo(todo_id, title, **more):
+        if todo_id == id:
+            more["times"] = [at]
+        return {"id": todo_id, "title": title, "done": False,
+                "due": f"{today}", **more}
 
     def task(id, title, *todos):
         return {
@@ -71,11 +75,11 @@ def save_todos():
         }
 
     tasks = [
-        task(901, "Launch my portfolio", todo(1001, "Record a demo", times=[1]),
+        task(901, "Launch my portfolio", todo(1001, "Record a demo"),
              todo(1004, "Ask for feedback")),
-        task(902, "Get fit", todo(1002, "Take a walk", times=[1],
+        task(902, "Get fit", todo(1002, "Take a walk",
                                   repeat={"unit": "day", "every": 1})),
-        task(903, "Read more", todo(1003, "Finish the book", times=[1])),
+        task(903, "Read more", todo(1003, "Finish the book")),
     ]
     profile = {"name": "Ada", "stone": 0, "face": "bright", "dailyGoal": 3,
                "themeMode": "dark", "onboarded": True}
@@ -104,8 +108,23 @@ def close_app(how):
         time.sleep(1)
 
 
+def next_minute():
+    """A minute of today, with enough time before it to open and close the app."""
+    hour, minute, second = map(int, shell("date +%H:%M:%S").split(":"))
+    return hour * 60 + minute + (1 if second < 25 else 2)
+
+
+def wait_for(minute):
+    while True:
+        hour, now, second = map(int, shell("date +%H:%M:%S").split(":"))
+        left = (minute - hour * 60 - now) * 60 - second
+        if left <= 0:
+            return
+        time.sleep(min(left, 5))
+
+
 def deliver(id, title):
-    """Has a reminder go off through Android's alarms, like a real one."""
+    """Has a reminder go off although the app was never opened."""
     due = int(shell("date +%s")) * 1000 + 4000
     reminder = {
         "id": id, "color": -13608203, "ring": False, "message": False,
@@ -121,18 +140,20 @@ def deliver(id, title):
 
 
 def tap_done(name):
-    """Taps the dark stone in the pop-up."""
-    picture = screenshot()
+    """Taps the stone to the left of the white one in the pop-up."""
+    for _ in range(10):
+        picture = screenshot()
+        width, height = picture.size
+        x = round(width * 0.55)
+        white = [y for y in range(height // 12, height // 2)
+                 if min(picture.getpixel((x, y))) > 245]
+        if len(white) > height * 0.015:
+            report(f"{name}-popup", picture)
+            shell(f"input tap {round(width * 0.14)} {white[len(white) // 3]}")
+            return True
+        time.sleep(1)
     report(f"{name}-popup", picture)
-    width, height = picture.size
-    # Reads down the middle of the left button.
-    x = round(width * 0.14)
-    dark = [y for y in range(height // 12, height // 2)
-            if max(picture.getpixel((x, y))) < 45]
-    if len(dark) < 40:
-        return False
-    shell(f"input tap {x} {dark[len(dark) // 2]}")
-    return True
+    return False
 
 
 def tap_notification(id):
@@ -144,7 +165,9 @@ def tap_notification(id):
 def opened():
     """Whether the app got past the splash screen, which has no text on it."""
     shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml", check=False)
-    return "Progress" in shell("cat /sdcard/ui.xml", check=False)
+    text = shell("cat /sdcard/ui.xml", check=False)
+    # Finishing a task covers the rest of the app with a message.
+    return APP in text and ("Progress" in text or "is done" in text)
 
 
 def main():
@@ -162,19 +185,25 @@ def main():
                 name = f"{how}-{via}-{id}".replace(" ", "-")
                 shell(f"am force-stop {APP}")
                 shell("logcat -c", check=False)
-                save_todos()
+                shell("input keyevent HOME")
+                minute = next_minute() if via == "popup" else 1
+                save_todos(id, minute)
                 close_app(how)
-                shell("am start -a android.settings.SETTINGS")
-                time.sleep(2)
-                if via == "popup":
-                    # A running app only reads its alarms once, so this one is
-                    # sent to a new process unless the app was left open.
-                    deliver(id, title)
+                # Settings and other system apps would hide the pop-up.
+                shell("input keyevent HOME")
+                time.sleep(1)
+                if via == "notification":
+                    tap_notification(id)
+                else:
+                    if how == "never opened":
+                        deliver(id, title)
+                    else:
+                        wait_for(minute)
                     if not tap_done(name):
                         print(f"NO POP-UP {name}", flush=True)
-                        tap_notification(id)
-                else:
-                    tap_notification(id)
+                        failed.append(f"{name} (no pop-up)")
+                        print(shell("logcat -d -v brief AndroidRuntime:E *:S"))
+                        continue
                 start = time.time()
                 time.sleep(2)
                 while not (ok := opened()) and time.time() - start < SPLASH_WAIT:
@@ -185,13 +214,13 @@ def main():
                     failed.append(name)
                     report(name, screenshot())
                     print(shell("logcat -d -v brief flutter:V AndroidRuntime:E "
-                                "ActivityManager:W DEBUG:V *:S | tail -60"))
+                                "DEBUG:V WindowManager:W libc:F *:S | tail -80"))
                     print(shell(f"dumpsys activity {APP}/.MainActivity | head -40"),
                           flush=True)
                 elif id == 1001:
                     report(name, screenshot())
     if failed:
-        raise SystemExit(f"{len(failed)} never opened: {', '.join(failed)}")
+        raise SystemExit(f"{len(failed)} failed: {', '.join(failed)}")
 
 
 if __name__ == "__main__":
